@@ -26,7 +26,8 @@ public class RestrictionCodec {
     protected final List<ItemExclusion> exceptionList;
     protected final List<BlockReplacement> blockReplacementList;
     public List<BlockReplacement> getBlockReplacementList() { return blockReplacementList; }
-    protected final List<RecipeSelector> recipeList, recipeExceptionList;
+    protected final List<RecipeSelector> recipeList;
+    protected final List<RecipeSelector> recipeExceptionList;
     public List<RecipeSelector> getRecipeList() { return recipeList; }
     public List<RecipeSelector> getRecipeExceptionList() { return recipeExceptionList; }
     protected String name;

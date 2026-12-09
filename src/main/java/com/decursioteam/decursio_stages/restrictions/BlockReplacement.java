@@ -6,7 +6,6 @@ import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.resources.ResourceLocation;
 import java.util.Optional;
 
-/** Uses its containing restriction's stage; exactly one source selector is required. */
 public record BlockReplacement(Optional<ResourceLocation> block, Optional<ResourceLocation> tag, ResourceLocation replacement) {
     public static final Codec<BlockReplacement> CODEC = RecordCodecBuilder.<BlockReplacement>create(instance -> instance.group(
             ResourceLocation.CODEC.optionalFieldOf("block").forGetter(BlockReplacement::block),

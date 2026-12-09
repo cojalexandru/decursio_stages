@@ -10,7 +10,6 @@ import net.minecraft.world.entity.MobSpawnType;
 
 import java.util.Set;
 
-/** Fluent builder for the existing restriction JSON schema. */
 public final class RestrictionBuilder {
     private static final Set<String> BOOLEAN_SETTINGS = Set.of("hideInJEI_REI", "canPickupItems",
             "dropItemsFromInventory", "dropArmorFromInventory", "canUseItems", "canRightClickBlocks",
@@ -50,16 +49,45 @@ public final class RestrictionBuilder {
         return mod;
     }
 
-    public RestrictionBuilder recipe(String recipe) { array("recipeList").add(id(recipe)); return this; }
+    public RestrictionBuilder recipe(String recipe) {
+        array("recipeList").add(id(recipe));
+        return this;
+    }
     public RestrictionBuilder recipeMod(String mod) { return entry("recipeList", "mod", modId(mod)); }
     public RestrictionBuilder recipeTag(String tag) { return entry("recipeList", "tag", id(tag)); }
-    public RestrictionBuilder exceptRecipe(String recipe) { array("recipeExceptionList").add(id(recipe)); return this; }
+    public RestrictionBuilder exceptRecipe(String recipe) {
+        array("recipeExceptionList").add(id(recipe));
+        return this;
+    }
     public RestrictionBuilder exceptRecipeMod(String mod) { return entry("recipeExceptionList", "mod", modId(mod)); }
     public RestrictionBuilder exceptRecipeTag(String tag) { return entry("recipeExceptionList", "tag", id(tag)); }
 
+    private RestrictionBuilder recipeOutput(String list, String output, String type) {
+        JsonObject filter = new JsonObject();
+        filter.addProperty("output", id(output));
+        filter.addProperty("type", id(type));
+        array(list).add(filter);
+        return this;
+    }
+
+    public RestrictionBuilder recipeType(String type) { return entry("recipeList", "type", id(type)); }
+    public RestrictionBuilder recipeOutput(String output) { return entry("recipeList", "output", id(output)); }
+    public RestrictionBuilder recipeOutput(String output, String type) { return recipeOutput("recipeList", output, type); }
+
+    public RestrictionBuilder exceptRecipeType(String type) { return entry("recipeExceptionList", "type", id(type)); }
+    public RestrictionBuilder exceptRecipeOutput(String output) { return entry("recipeExceptionList", "output", id(output)); }
+    public RestrictionBuilder exceptRecipeOutput(String output, String type) { return recipeOutput("recipeExceptionList", output, type); }
+
     public RestrictionBuilder item(String id) { return entry("itemList", "item", id(id)); }
-    public RestrictionBuilder tag(String id) { array("tagList").add(id(id)); return this; }
-    public RestrictionBuilder mod(String mod) { array("modList").add(modId(mod)); return this; }
+    public RestrictionBuilder tag(String id) {
+        array("tagList").add(id(id));
+        return this;
+    }
+
+    public RestrictionBuilder mod(String mod) {
+        array("modList").add(modId(mod));
+        return this;
+    }
     public RestrictionBuilder fluid(String id) { return entry("fluidList", "fluid", id(id)); }
     public RestrictionBuilder fluidTag(String id) { return entry("fluidList", "tag", id(id)); }
     public RestrictionBuilder fluidMod(String mod) { return entry("fluidList", "mod", modId(mod)); }

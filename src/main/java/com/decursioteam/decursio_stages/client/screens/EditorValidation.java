@@ -13,7 +13,6 @@ import java.util.function.Supplier;
 import static com.decursioteam.decursio_stages.client.screens.RestrictionEditorTheme.C_ERR;
 import static com.decursioteam.decursio_stages.client.screens.RestrictionEditorTheme.C_TEXT;
 
-/** A field-sized error indicator with an explanation; no extra modal dialogs. */
 final class EditorValidation {
     final int x, y, width, height;
     final Supplier<String> check;
@@ -23,8 +22,15 @@ final class EditorValidation {
     String error;
 
     EditorValidation(int x, int y, int width, int height, EditBox input, Component help, Component placeholder, Supplier<String> check, boolean line) {
-        this.x = x; this.y = y; this.width = width; this.height = height;
-        this.input = input; this.help = help; this.placeholder = placeholder == null ? Component.empty() : placeholder; this.check = check; this.line = line;
+        this.x = x;
+        this.y = y;
+        this.width = width;
+        this.height = height;
+        this.input = input;
+        this.help = help;
+        this.placeholder = placeholder == null ? Component.empty() : placeholder;
+        this.check = check;
+        this.line = line;
         refresh();
     }
 

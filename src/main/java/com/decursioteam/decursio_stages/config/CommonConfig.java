@@ -2,7 +2,6 @@ package com.decursioteam.decursio_stages.config;
 
 import net.neoforged.neoforge.common.ModConfigSpec;
 
-
 public class CommonConfig {
     public static final ModConfigSpec.Builder builder = new ModConfigSpec.Builder();
     public static final ModConfigSpec config;

@@ -12,6 +12,7 @@ import net.minecraft.world.item.ItemStack;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.fml.loading.FMLEnvironment;
 import net.neoforged.neoforge.server.ServerLifecycleHooks;
+import net.minecraft.client.Minecraft;
 
 /** The restriction schema retains "nbt", whose keys are now data component IDs. */
 public final class ItemDataUtil {
@@ -22,6 +23,7 @@ public final class ItemDataUtil {
         if (FMLEnvironment.dist == Dist.CLIENT) return ClientRegistries.get();
         return RegistryAccess.fromRegistryOfRegistries(BuiltInRegistries.REGISTRY);
     }
+
     public static CompoundTag get(ItemStack stack) {
         return (CompoundTag) DataComponentMap.CODEC.encodeStart(RegistryOps.create(NbtOps.INSTANCE, registries()), stack.getComponents()).getOrThrow();
     }
@@ -36,7 +38,7 @@ public final class ItemDataUtil {
     }
     private static final class ClientRegistries {
         static HolderLookup.Provider get() {
-            var connection = net.minecraft.client.Minecraft.getInstance().getConnection();
+            var connection = Minecraft.getInstance().getConnection();
             return connection != null ? connection.registryAccess() : RegistryAccess.fromRegistryOfRegistries(BuiltInRegistries.REGISTRY);
         }
     }

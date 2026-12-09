@@ -15,23 +15,26 @@ import net.minecraft.world.level.material.Fluid;
 import java.util.*;
 import java.util.function.*;
 
-/** Viewer-independent indices and overlapping-rule ownership. Catalog entries preserve component variants. */
 public final class IngredientVisibility<T> {
     private record Ingredient<T>(T value, ItemStack item, Fluid fluid) {}
     private final List<Ingredient<T>> ingredients = new ArrayList<>();
     private final Map<ResourceLocation, Set<Integer>> items = new HashMap<>();
     private final Map<String, Set<Integer>> mods = new HashMap<>();
-    private final Map<ResourceLocation, Set<Integer>> itemTags = new HashMap<>(), fluidTags = new HashMap<>(), fluidFamilies = new HashMap<>();
+    private final Map<ResourceLocation, Set<Integer>> itemTags= new HashMap<>();
+    private final Map<ResourceLocation, Set<Integer>> fluidTags = new HashMap<>();
+    private final Map<ResourceLocation, Set<Integer>> fluidFamilies = new HashMap<>();
     private final Map<Fluid, Set<Integer>> fluids = new HashMap<>();
     private final Map<String, Set<Integer>> matches = new HashMap<>();
     private final Map<String, List<JsonElement>> signatures = new HashMap<>();
     private final Set<String> active = new HashSet<>();
     private final int[] counts;
-    private final Consumer<List<T>> show, hide;
+    private final Consumer<List<T>> show;
+    private final Consumer<List<T>> hide;
 
     public IngredientVisibility(Collection<T> catalog, Function<T, ItemStack> item, Function<T, Fluid> fluid,
                                 Consumer<List<T>> show, Consumer<List<T>> hide) {
-        this.show = show; this.hide = hide;
+        this.show = show;
+        this.hide = hide;
         for (T value : catalog) {
             ItemStack stack = item.apply(value);
             Fluid liquid = fluid.apply(value);
@@ -56,7 +59,11 @@ public final class IngredientVisibility<T> {
     }
 
     public void update(RestrictionsData registry, Predicate<String> hasStage, Set<String> changed, boolean invalidateAll, boolean evaluateAll) {
-        if (invalidateAll) { itemTags.clear(); fluidTags.clear(); fluidFamilies.clear(); }
+        if (invalidateAll) {
+            itemTags.clear();
+            fluidTags.clear();
+            fluidFamilies.clear();
+        }
         Map<Integer, Boolean> before = new HashMap<>();
         Set<String> ids = new HashSet<>(changed);
         if (evaluateAll || invalidateAll) {
@@ -73,10 +80,17 @@ public final class IngredientVisibility<T> {
             boolean nowActive = restriction != null && restriction.getSettingsCodec().getHideInJEI()
                     && !hasStage.test(restriction.getData().getStage());
             if (wasActive && (invalid || !nowActive)) adjust(matches.getOrDefault(id, Set.of()), -1, before);
-            if (invalid) { matches.remove(id); signatures.put(id, signature); }
+            if (invalid) {
+                matches.remove(id);
+                signatures.put(id, signature);
+            }
             if (nowActive && (invalid || !wasActive)) adjust(matches.computeIfAbsent(id, key -> collect(registry, key)), 1, before);
-            if (nowActive) active.add(id); else active.remove(id);
-            if (restriction == null) { matches.remove(id); signatures.remove(id); }
+            if (nowActive) active.add(id);
+            else active.remove(id);
+            if (restriction == null) {
+                matches.remove(id);
+                signatures.remove(id);
+            }
         }
         List<T> revealed = new ArrayList<>(), hidden = new ArrayList<>();
         before.forEach((index, previouslyHidden) -> {
@@ -145,6 +159,9 @@ public final class IngredientVisibility<T> {
         List<T> values = new ArrayList<>();
         for (int i = 0; i < counts.length; i++) if (counts[i] > 0) values.add(ingredients.get(i).value);
         if (!values.isEmpty()) show.accept(values);
-        Arrays.fill(counts, 0); active.clear(); matches.clear(); signatures.clear();
+        Arrays.fill(counts, 0);
+        active.clear();
+        matches.clear();
+        signatures.clear();
     }
 }

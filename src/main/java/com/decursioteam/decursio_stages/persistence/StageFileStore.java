@@ -5,7 +5,6 @@ import java.io.*;
 import java.nio.channels.*;
 import java.nio.file.*;
 
-/** Keeps the legacy uncompressed NBT format and UUID.dat path. Replacements are always atomic. */
 public final class StageFileStore {
     private StageFileStore() {}
     public record Loaded(CompoundTag tag, boolean backup) {}
@@ -38,7 +37,8 @@ public final class StageFileStore {
         catch (IOException error) {
             IOException failure = new IOException("Primary and backup cannot be read: " + file + " (" + primaryError.getMessage()
                     + "); " + backup(file) + " (" + error.getMessage() + ")", primaryError);
-            failure.addSuppressed(error); throw failure;
+            failure.addSuppressed(error);
+            throw failure;
         }
     }
 
@@ -51,18 +51,27 @@ public final class StageFileStore {
         try {
             try (FileChannel channel = FileChannel.open(temporary, StandardOpenOption.WRITE);
                  DataOutputStream output = new DataOutputStream(Channels.newOutputStream(channel))) {
-                NbtIo.write(tag, output); output.flush(); channel.force(true);
+                NbtIo.write(tag, output);
+                output.flush();
+                channel.force(true);
             }
             CompoundTag current = null;
             boolean primaryValid = false;
             if (Files.exists(file)) {
-                try { current = read(file); primaryValid = true; }
+                try {
+                    current = read(file);
+                    primaryValid = true;
+                }
                 catch (IOException ignored) { /* Never rotate a corrupt primary over a valid backup. */ }
             }
             boolean backupValid = false;
-            try { read(backup(file)); backupValid = true; }
+            try {
+                read(backup(file));
+                backupValid = true;
+            }
             catch (IOException ignored) { }
-            if (primaryValid && backupValid && tag.equals(current)) return; // Keep the older recovery point on unchanged saves.
+            if (primaryValid && backupValid && tag.equals(current)) return;
+            // Keep the older recovery point on unchanged saves.
             if (primaryValid || !backupValid) {
                 backupTemporary = Files.createTempFile(directory, file.getFileName() + ".backup.", ".tmp");
                 Files.copy(primaryValid ? file : temporary, backupTemporary, StandardCopyOption.REPLACE_EXISTING);

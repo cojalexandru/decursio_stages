@@ -27,5 +27,6 @@ public abstract class CrafterPreviewMixin implements WorkstationRefresh {
                 ? ProcessorRecipes.select(entity, RecipeType.CRAFTING, entity.asCraftInput(), original) : original;
     }
 
-    @Override public void decstages$refresh() { refreshRecipeResult(); }
+    @Override
+    public void decstages$refresh() { refreshRecipeResult(); }
 }

@@ -6,11 +6,14 @@ import com.decursioteam.decursio_stages.events.UpdateStageEvent;
 import com.decursioteam.decursio_stages.network.messages.SyncStagesMessage;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Player;
+import net.neoforged.bus.api.ICancellableEvent;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.fml.util.thread.EffectiveSide;
 
 import javax.annotation.Nullable;
 import java.util.*;
+import java.util.function.Consumer;
+import java.util.function.Function;
 
 public class StageUtil {
     public static boolean hasStage(Player player, String stage) {
@@ -58,26 +61,35 @@ public class StageUtil {
         return Arrays.stream(stages).allMatch(stage -> hasStage(player, data, stage.toLowerCase(Locale.ROOT)));
     }
 
-    public static void addStage(ServerPlayer player, String stage) {
-        if (!NeoForge.EVENT_BUS.post(new UpdateStageEvent.Add(player, stage.toLowerCase(Locale.ROOT))).isCanceled()) {
+    private static <E extends UpdateStageEvent & ICancellableEvent> void updateStage(
+            ServerPlayer player,
+            String stage,
+            Function<String, E> pre,
+            Consumer<IStagesData> mutate,
+            Function<String, UpdateStageEvent> post) {
+        String normalized = stage.toLowerCase(Locale.ROOT);
+        if (!NeoForge.EVENT_BUS.post(pre.apply(normalized)).isCanceled()) {
             final IStagesData data = getPlayerData(player);
             if (data != null) {
-                data.addStage(stage);
+                mutate.accept(data);
                 syncPlayer(player);
-                NeoForge.EVENT_BUS.post(new UpdateStageEvent.Added(player, stage.toLowerCase(Locale.ROOT)));
+                NeoForge.EVENT_BUS.post(post.apply(normalized));
             }
         }
     }
 
+    public static void addStage(ServerPlayer player, String stage) {
+        updateStage(player, stage,
+                s -> new UpdateStageEvent.Add(player, s),
+                data -> data.addStage(stage),
+                s -> new UpdateStageEvent.Added(player, s));
+    }
+
     public static void removeStage(ServerPlayer player, String stage) {
-        if (!NeoForge.EVENT_BUS.post(new UpdateStageEvent.Remove(player, stage.toLowerCase(Locale.ROOT))).isCanceled()) {
-            final IStagesData data = getPlayerData(player);
-            if (data != null) {
-                data.removeStage(stage);
-                syncPlayer(player);
-                NeoForge.EVENT_BUS.post(new UpdateStageEvent.Removed(player, stage.toLowerCase(Locale.ROOT)));
-            }
-        }
+        updateStage(player, stage,
+                s -> new UpdateStageEvent.Remove(player, s),
+                data -> data.removeStage(stage),
+                s -> new UpdateStageEvent.Removed(player, s));
     }
 
     public static int clearStages(ServerPlayer player) {

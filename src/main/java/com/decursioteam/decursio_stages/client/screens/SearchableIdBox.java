@@ -11,7 +11,6 @@ import java.util.Locale;
 
 import static com.decursioteam.decursio_stages.client.screens.RestrictionEditorTheme.*;
 
-/** Editable ID field with a popup rendered and hit-tested above the other form widgets. */
 final class SearchableIdBox extends EditBox {
     record Option(String id, String label) {
         boolean matches(String query) {
@@ -113,7 +112,10 @@ final class SearchableIdBox extends EditBox {
             return true;
         }
         if (popupOpen()) {
-            if (keyCode == GLFW.GLFW_KEY_ESCAPE) { open = false; return true; }
+            if (keyCode == GLFW.GLFW_KEY_ESCAPE) {
+                open = false;
+                return true;
+            }
             if (keyCode == GLFW.GLFW_KEY_ENTER || keyCode == GLFW.GLFW_KEY_KP_ENTER) {
                 if (!filtered.isEmpty()) choose(selected);
                 return true;

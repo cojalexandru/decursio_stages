@@ -39,5 +39,6 @@ public abstract class SmithingRecipeMixin implements WorkstationRefresh {
         ci.cancel();
     }
 
-    @Override public void decstages$refresh() { ((SmithingMenu) (Object) this).createResult(); }
+    @Override
+    public void decstages$refresh() { ((SmithingMenu) (Object) this).createResult(); }
 }

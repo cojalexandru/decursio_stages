@@ -14,14 +14,14 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.chunk.LevelChunkSection;
 
 import java.util.ArrayList;
+import com.decursioteam.decursio_stages.recipes.RecipeVisibilitySync;
 
 public final class OrePackets {
     private OrePackets() {}
 
     public static Packet<?> rewrite(ServerPlayer player, Packet<?> packet) {
         if (packet instanceof ClientboundRecipePacket book)
-            return com.decursioteam.decursio_stages.recipes.RecipeVisibilitySync.filter(player, book);
-        // Avoid stage checks for chat, inventory, movement, and other unrelated traffic.
+            return RecipeVisibilitySync.filter(player, book);
         if (!(packet instanceof ClientboundLevelChunkWithLightPacket || packet instanceof ClientboundBlockUpdatePacket
                 || packet instanceof ClientboundSectionBlocksUpdatePacket || packet instanceof ClientboundForgetLevelChunkPacket
                 || packet instanceof ClientboundBundlePacket || packet instanceof ClientboundLevelEventPacket
@@ -67,7 +67,10 @@ public final class OrePackets {
         if (packet instanceof ClientboundSectionBlocksUpdatePacket section) {
             boolean changed = false;
             for (var state : ((SectionUpdateAccessor) section).decstages$states()) {
-                if (view.replace(state) != state) { changed = true; break; }
+                if (view.replace(state) != state) {
+                    changed = true;
+                    break;
+                }
             }
             if (!changed) return packet;
             FriendlyByteBuf buffer = new FriendlyByteBuf(Unpooled.buffer());

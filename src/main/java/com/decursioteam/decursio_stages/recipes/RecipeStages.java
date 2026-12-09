@@ -28,10 +28,8 @@ import java.util.stream.Collectors;
 public final class RecipeStages {
     private static final Map<AbstractContainerMenu, Set<ResourceLocation>> POLICIES = new WeakHashMap<>();
 
-    /** Mutable snapshot retained for callers of the original API. */
     public static Set<ResourceLocation> blocked(ServerPlayer player) { return RestrictionsData.getRegistry().recipes().snapshot(player); }
 
-    /** Internal read-only policy; unchanged derived ID sets are shared across refresh consumers. */
     public static Set<ResourceLocation> policy(ServerPlayer player) { return RestrictionsData.getRegistry().recipes().policy(player); }
 
     public static boolean blocked(ServerPlayer player, ResourceLocation id) { return RestrictionsData.getRegistry().recipes().blocked(player, id); }
@@ -81,19 +79,24 @@ public final class RecipeStages {
         return selectors.stream().map(RecipeSelector::describe).collect(Collectors.joining(", "));
     }
 
-    @SubscribeEvent public static void tick(PlayerTickEvent.Post event) {
+    @SubscribeEvent
+    public static void tick(PlayerTickEvent.Post event) {
         if (event.getEntity() instanceof ServerPlayer player && player.containerMenu != null) {
             var menu = player.containerMenu;
             // A crafter's responsible player may differ from its viewer. Re-evaluate that owner's
             // effective stages every tick, without building the viewer's unrelated recipe policy.
-            if (menu instanceof CrafterMenu) { refreshMenu(menu, player); return; }
+            if (menu instanceof CrafterMenu) {
+                refreshMenu(menu, player);
+                return;
+            }
             if (!(menu instanceof CraftingMenu) && !(menu instanceof InventoryMenu) && !(menu instanceof WorkstationRefresh)) return;
             Set<ResourceLocation> current = policy(player);
             if (!current.equals(POLICIES.put(menu, current))) refreshMenu(menu, player);
         }
     }
 
-    @SubscribeEvent public static void logout(PlayerEvent.PlayerLoggedOutEvent event) {
+    @SubscribeEvent
+    public static void logout(PlayerEvent.PlayerLoggedOutEvent event) {
         if (event.getEntity() instanceof ServerPlayer player) {
             RestrictionsData.getRegistry().recipes().forget(player);
             POLICIES.remove(player.containerMenu);
@@ -101,8 +104,10 @@ public final class RecipeStages {
         }
     }
 
-    @SubscribeEvent public static void stopped(ServerStoppedEvent event) {
-        POLICIES.clear(); RestrictionsData.getRegistry().recipes().clearPlayers();
+    @SubscribeEvent
+    public static void stopped(ServerStoppedEvent event) {
+        POLICIES.clear();
+        RestrictionsData.getRegistry().recipes().clearPlayers();
     }
 
     private RecipeStages() {}

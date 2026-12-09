@@ -52,7 +52,6 @@ public class UpdateStageEvent extends PlayerEvent {
         }
     }
 
-
     public static class Cleared extends PlayerEvent {
 
         private final IStagesData stageData;

@@ -35,7 +35,6 @@ import java.util.function.Supplier;
 import static com.decursioteam.decursio_stages.client.screens.RestrictionForm.*;
 import static com.decursioteam.decursio_stages.client.screens.RestrictionEditorTheme.*;
 
-/** Form drafts stay local until Apply; the parent screen owns the server save. */
 public final class AdvancedRestrictionScreen extends Screen {
     private static final List<Codec<?>> CODECS = List.of(
             RecipeSelector.CODEC.listOf(),
@@ -69,7 +68,9 @@ public final class AdvancedRestrictionScreen extends Screen {
     private final DraftHistory history = new DraftHistory();
     private final List<EditorValidation> validation = new ArrayList<>();
     private final Map<String, EditBox> editFields = new HashMap<>();
-    private Button undoButton, redoButton, applyButton;
+    private Button undoButton;
+    private Button redoButton;
+    private Button applyButton;
     private String firstError;
     private final Deque<View> views = new ArrayDeque<>();
     private final List<Label> labels = new ArrayList<>();
@@ -84,7 +85,9 @@ public final class AdvancedRestrictionScreen extends Screen {
     private String status = "";
     private boolean confirmDiscard;
     private static final int SIDEBAR_ROW = 20;
-    private int sidebarWidth, sidebarScroll, sidebarRows;
+    private int sidebarWidth;
+    private int sidebarScroll;
+    private int sidebarRows;
     private EditBox entrySearch;
     private String search = "";
     private final List<Integer> sidebarEntries = new ArrayList<>();
@@ -116,7 +119,10 @@ public final class AdvancedRestrictionScreen extends Screen {
     public RestrictEditorScreen parent() { return parent; }
 
     private void selectSection(int index) {
-        if (selected != index) { search = ""; sidebarScroll = 0; }
+        if (selected != index) {
+            search = "";
+            sidebarScroll = 0;
+        }
         selected = index;
         views.clear();
         Field section = SECTIONS.get(index);
@@ -147,7 +153,11 @@ public final class AdvancedRestrictionScreen extends Screen {
         initSidebar();
         View view = views.peek();
         int toolbarY = top + 58;
-        button("Back", left, toolbarY, 60, () -> { views.pop(); navigate(); }).active = views.size() > 1;
+        button("Back", left, toolbarY, 60, () -> {
+            views.pop();
+            navigate();
+        }
+        ).active = views.size() > 1;
         boolean list = view.value.isJsonArray();
         boolean entry = !list && view.path.getLast() instanceof Integer;
         int toolsWidth = list ? 88 : entry ? 132 : 0;
@@ -167,8 +177,16 @@ public final class AdvancedRestrictionScreen extends Screen {
             else fieldRow(view, view.field.children().get(i), y);
         }
         if (count == 0) label("No entries. Click + Add to create one.", left, top + 90, panelWidth);
-        button("<", left, top + panelHeight - 80, 30, () -> { view.page--; navigate(); }).active = view.page > 0;
-        button(">", left + panelWidth - 30, top + panelHeight - 80, 30, () -> { view.page++; navigate(); }).active = view.page + 1 < pages;
+        button("<", left, top + panelHeight - 80, 30, () -> {
+            view.page--;
+            navigate();
+        }
+        ).active = view.page > 0;
+        button(">", left + panelWidth - 30, top + panelHeight - 80, 30, () -> {
+            view.page++;
+            navigate();
+        }
+        ).active = view.page + 1 < pages;
         label("Page " + (view.page + 1) + " / " + pages, left + 40, top + panelHeight - 74, panelWidth - 80);
         button("Cancel", 12, top + panelHeight - 26, 80, this::cancel);
         undoButton = button("Undo", 100, top + panelHeight - 26, 56, () -> undo(false));
@@ -193,7 +211,8 @@ public final class AdvancedRestrictionScreen extends Screen {
         sidebarRows = Math.max(1, (height - 210) / SIDEBAR_ROW);
         filterEntries();
         button("+ New entry", 16, height - 92, sidebarWidth - 12, () -> {
-            search = ""; sidebarScroll = 0;
+            search = "";
+            sidebarScroll = 0;
             selectSection(selected);
             addEntry(views.peek());
             revealSidebar(sectionEntries().size() - 1);
@@ -228,7 +247,10 @@ public final class AdvancedRestrictionScreen extends Screen {
         }
         navigate();
         EditBox input = editFields.get("entry:" + index);
-        if (input != null) { setFocused(input); input.setFocused(true); }
+        if (input != null) {
+            setFocused(input);
+            input.setFocused(true);
+        }
     }
 
     private void copyCurrentEntry(View view) {
@@ -303,7 +325,9 @@ public final class AdvancedRestrictionScreen extends Screen {
     }
 
     private static List<Object> childPath(View view, Object key) {
-        List<Object> path = new ArrayList<>(view.path); path.add(key); return List.copyOf(path);
+        List<Object> path = new ArrayList<>(view.path);
+        path.add(key);
+        return List.copyOf(path);
     }
 
     private JsonElement resolve(List<Object> path) {
@@ -343,7 +367,8 @@ public final class AdvancedRestrictionScreen extends Screen {
             views.push(restored);
         }
         if (views.isEmpty()) selectSection(selected);
-        confirmDiscard = false; status = "";
+        confirmDiscard = false;
+        status = "";
         rebuildWidgets();
         if (focus != null && editFields.containsKey(focus)) {
             var input = editFields.get(focus);
@@ -360,8 +385,12 @@ public final class AdvancedRestrictionScreen extends Screen {
     private String entryError(View view, int index) {
         var values = view.value.getAsJsonArray();
         if (index >= values.size()) return null;
-        JsonArray single = new JsonArray(); single.add(values.get(index));
-        try { RestrictionForm.validate(view.field, single, "Entry " + (index + 1)); return null; }
+        JsonArray single = new JsonArray();
+        single.add(values.get(index));
+        try {
+            RestrictionForm.validate(view.field, single, "Entry " + (index + 1));
+            return null;
+        }
         catch (RuntimeException error) { return error.getMessage(); }
     }
 
@@ -382,8 +411,8 @@ public final class AdvancedRestrictionScreen extends Screen {
                 }
             }
             if (view.field.key().equals("recipeList") || view.field.key().equals("recipeExceptionList")) {
-                if (List.of("recipe", "mod", "tag").stream().filter(object::has).count() != 1)
-                    return "Choose exactly one recipe ID, mod ID, or output item tag";
+                if (List.of("recipe", "mod", "tag").stream().filter(object::has).count() + (object.has("output") || object.has("type") ? 1 : 0) != 1)
+                    return "Choose exactly one recipe ID, mod ID, output item tag, or output/type filter";
             }
             if (view.field.key().equals("blockReplacementList")) {
                 if ((field.key().equals("block") || field.key().equals("tag")) && object.has("block") == object.has("tag"))
@@ -437,7 +466,10 @@ public final class AdvancedRestrictionScreen extends Screen {
             String value = "";
             if (view.field.kind() == Kind.CHOICES) {
                 value = view.field.choices().stream().filter(choice -> !values.contains(new JsonPrimitive(choice))).findFirst().orElse(null);
-                if (value == null) { status = "All choices are already included."; return; }
+                if (value == null) {
+                    status = "All choices are already included.";
+                    return;
+                }
             }
             values.add(value);
             changed(view);
@@ -578,9 +610,10 @@ public final class AdvancedRestrictionScreen extends Screen {
     }
 
     private String summary(JsonObject object) {
+        if (object.has("output") && object.has("type")) return object.get("output").getAsString() + " (" + object.get("type").getAsString() + ")";
         if (object.has("recipe") && !object.get("recipe").getAsString().isBlank()) return object.get("recipe").getAsString();
         if (object.has("mod") && !object.get("mod").getAsString().isBlank()) return "@" + object.get("mod").getAsString();
-        for (String key : List.of("block", "tag", "structure", "dimension", "entityID", "entityModID", "entityTag", "mobCategory", "effect", "item")) {
+        for (String key : List.of("output", "type", "block", "tag", "structure", "dimension", "entityID", "entityModID", "entityTag", "mobCategory", "effect", "item")) {
             if (object.has(key) && !object.get(key).getAsString().isBlank())
                 return key.equals("tag") ? "#" + object.get(key).getAsString() : object.get(key).getAsString();
         }
@@ -650,7 +683,8 @@ public final class AdvancedRestrictionScreen extends Screen {
                 }
                 case "entityID" -> BuiltInRegistries.ENTITY_TYPE.forEach(entity -> result.add(new SearchableIdBox.Option(
                         BuiltInRegistries.ENTITY_TYPE.getKey(entity).toString(), entity.getDescription().getString())));
-                case "item" -> BuiltInRegistries.ITEM.forEach(item -> result.add(new SearchableIdBox.Option(
+                case "type" -> BuiltInRegistries.RECIPE_TYPE.keySet().forEach(type -> id.accept(type.toString()));
+                case "item", "output" -> BuiltInRegistries.ITEM.forEach(item -> result.add(new SearchableIdBox.Option(
                         BuiltInRegistries.ITEM.getKey(item).toString(), item.getDefaultInstance().getHoverName().getString())));
                 case "effect" -> BuiltInRegistries.MOB_EFFECT.forEach(effect -> result.add(new SearchableIdBox.Option(
                         BuiltInRegistries.MOB_EFFECT.getKey(effect).toString(), effect.getDisplayName().getString())));
@@ -683,7 +717,11 @@ public final class AdvancedRestrictionScreen extends Screen {
         box.setTextColor(C_TEXT);
         box.setTextColorUneditable(C_MUTED);
         box.setTooltip(Tooltip.create(Component.literal("Type an ID or name to filter. Up/Down selects; Enter accepts; Escape closes.")));
-        box.setResponder(text -> { responder.accept(text); box.filter(text); });
+        box.setResponder(text -> {
+            responder.accept(text);
+            box.filter(text);
+        }
+        );
         addRenderableWidget(box);
         idBoxes.add(box);
         button("v", x + w - 20, y, 20, () -> {
@@ -702,7 +740,10 @@ public final class AdvancedRestrictionScreen extends Screen {
             box.closePopup();
         }
         int sidebarIndex = sidebarIndexAt(x, y);
-        if (button == 0 && sidebarIndex >= 0) { openSidebarEntry(sidebarIndex); return true; }
+        if (button == 0 && sidebarIndex >= 0) {
+            openSidebarEntry(sidebarIndex);
+            return true;
+        }
         boolean handled = super.mouseClicked(x, y, button);
         // Screen focuses the clicked button after its callback, so restore focus for browse buttons.
         for (SearchableIdBox box : idBoxes) {
@@ -768,7 +809,10 @@ public final class AdvancedRestrictionScreen extends Screen {
 
     @Override
     public void onClose() {
-        if (views.size() > 1) { views.pop(); navigate(); }
+        if (views.size() > 1) {
+            views.pop();
+            navigate();
+        }
         else cancel();
     }
 
@@ -804,8 +848,8 @@ public final class AdvancedRestrictionScreen extends Screen {
                 g.renderComponentTooltip(font, List.of(Component.literal(marker.error)), mouseX, mouseY);
         }
         String hint = switch (SECTIONS.get(selected).key()) {
-            case "recipeList" -> "Recipes locked until the main stage is unlocked. Choose one recipe ID, mod ID, or output item tag.";
-            case "recipeExceptionList" -> "Recipes exempt from this rule. Choose one recipe ID, mod ID, or output item tag.";
+            case "recipeList" -> "Recipes locked until the main stage is unlocked. Choose one recipe ID, mod ID, output item tag, or output/type filter.";
+            case "recipeExceptionList" -> "Recipes exempt from this rule. Choose one recipe ID, mod ID, output item tag, or output/type filter.";
             case "structureList" -> "Structure rules apply while the player HAS the stage.";
             case "dimensionList" -> "Dimension access requires the stage. * Required field.";
             case "mobList" -> "Mob rules apply while the nearby player HAS the stage.";

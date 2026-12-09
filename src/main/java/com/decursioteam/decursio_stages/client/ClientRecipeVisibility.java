@@ -26,8 +26,14 @@ public final class ClientRecipeVisibility {
         revision++;
     }
 
-    @SubscribeEvent public static void recipes(RecipesUpdatedEvent event) { revision++; catalogRevision++; }
-    @SubscribeEvent public static void logout(ClientPlayerNetworkEvent.LoggingOut event) { apply(Set.of(), Set.of()); }
+    @SubscribeEvent
+    public static void recipes(RecipesUpdatedEvent event) {
+        revision++;
+        catalogRevision++;
+    }
+
+    @SubscribeEvent
+    public static void logout(ClientPlayerNetworkEvent.LoggingOut event) { apply(Set.of(), Set.of()); }
 
     private ClientRecipeVisibility() {}
 }

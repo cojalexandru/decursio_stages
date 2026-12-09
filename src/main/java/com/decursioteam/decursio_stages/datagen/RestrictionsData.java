@@ -6,6 +6,7 @@ import com.google.gson.JsonObject;
 import com.mojang.serialization.JsonOps;
 
 import java.util.*;
+import net.neoforged.fml.util.thread.EffectiveSide;
 
 public class RestrictionsData {
 
@@ -22,7 +23,6 @@ public class RestrictionsData {
     private final Map<String, JsonObject> RAW_DATA = new LinkedHashMap<>();
     private final Map<String, Restrictions> CUSTOM_DATA = new LinkedHashMap<>();
 
-    /** Build off to the side; published registry instances are never cleared during reload. */
     public static RestrictionsData candidate() { return new RestrictionsData(); }
 
     public void addDefinition(String name, JsonObject json, String source) {
@@ -70,7 +70,6 @@ public class RestrictionsData {
         applyClientChanges(data, Set.of(), true);
     }
 
-    /** Parse only changed entries and publish atomically; unchanged parsed rules/indices are reused. */
     public static void applyClientChanges(Map<String, JsonObject> changed, Set<String> removed, boolean full) {
         RestrictionsData previous = clientSnapshot;
         RestrictionsData replacement = new RestrictionsData();
@@ -100,7 +99,7 @@ public class RestrictionsData {
     }
 
     public static RestrictionsData getRegistry() {
-        if (net.neoforged.fml.util.thread.EffectiveSide.get().isClient() && clientSnapshot != null) return clientSnapshot;
+        if (EffectiveSide.get().isClient() && clientSnapshot != null) return clientSnapshot;
         return INSTANCE;
     }
 

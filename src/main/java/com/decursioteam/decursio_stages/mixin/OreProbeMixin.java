@@ -15,7 +15,6 @@ import org.spongepowered.asm.mixin.Pseudo;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.ModifyVariable;
 
-/** Apply the requesting player's disguise before TOP's normal, extended and debug providers run. */
 @Pseudo
 @Mixin(targets = "mcjty.theoneprobe.network.PacketGetInfo", remap = false)
 public abstract class OreProbeMixin {

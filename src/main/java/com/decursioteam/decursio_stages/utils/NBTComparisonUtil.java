@@ -65,7 +65,6 @@ public class NBTComparisonUtil {
             byte b1 = ((ByteTag) element1).getAsByte();
             byte b2 = ((ByteTag) element2).getAsByte();
 
-            // If both are 0 or 1, treat them as boolean values
             if ((b1 == 0 || b1 == 1) && (b2 == 0 || b2 == 1)) {
                 return b1 == b2;
             }
@@ -148,7 +147,6 @@ public class NBTComparisonUtil {
     public static JsonElement nbtToJson(CompoundTag nbt) {
         if (nbt == null) return null;
 
-        // Use Minecraft's built-in conversion
         return Dynamic.convert(
                 NbtOps.INSTANCE,
                 JsonOps.INSTANCE,

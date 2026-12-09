@@ -10,6 +10,8 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.Set;
 import java.util.Locale;
+import com.decursioteam.decursio_stages.persistence.StageFileStore;
+import java.io.IOException;
 
 public class StagesData implements IStagesData {
 
@@ -43,8 +45,8 @@ public class StagesData implements IStagesData {
 
     @Override
     public void readFromNBT(CompoundTag tag) {
-        try { com.decursioteam.decursio_stages.persistence.StageFileStore.validate(tag); }
-        catch (java.io.IOException error) { throw new IllegalArgumentException(error.getMessage(), error); }
+        try { StageFileStore.validate(tag); }
+        catch (IOException error) { throw new IllegalArgumentException(error.getMessage(), error); }
         final ListTag list = tag.getList(stagesTag, Tag.TAG_STRING);
         this.unlockedStages.clear();
         for (int tagIndex = 0; tagIndex < list.size(); tagIndex++) {

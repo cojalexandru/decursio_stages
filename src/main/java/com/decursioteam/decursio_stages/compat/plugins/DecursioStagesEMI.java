@@ -21,27 +21,25 @@ import net.minecraft.world.level.material.Fluid;
 import net.neoforged.fml.util.thread.EffectiveSide;
 import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
-import net.neoforged.neoforge.client.event.RecipesUpdatedEvent;
 import net.neoforged.neoforge.common.NeoForge;
-import net.neoforged.neoforge.event.TagsUpdatedEvent;
 
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 @EmiEntrypoint
 public class DecursioStagesEMI implements EmiPlugin {
 
-    private long recipeRevision = -1;
-    private boolean reloadPending;
+    private static final AtomicBoolean LISTENERS_REGISTERED = new AtomicBoolean();
+    private static volatile long recipeRevision = -1;
+    private static volatile boolean reloadPending;
 
     public DecursioStagesEMI() {
-        if (EffectiveSide.get().isClient()) {
+        if (EffectiveSide.get().isClient() && LISTENERS_REGISTERED.compareAndSet(false, true)) {
             NeoForge.EVENT_BUS.addListener((SyncStagesEvent event) -> onClient(() -> reloadPending = true));
             NeoForge.EVENT_BUS.addListener((RestrictionsChangedEvent event) -> onClient(() -> reloadPending = true));
-            NeoForge.EVENT_BUS.addListener((RecipesUpdatedEvent event) -> onClient(() -> reloadPending = true));
-            NeoForge.EVENT_BUS.addListener((TagsUpdatedEvent event) -> onClient(() -> reloadPending = true));
             NeoForge.EVENT_BUS.addListener((ClientPlayerNetworkEvent.LoggingOut event) -> onClient(() -> {
                 reloadPending = false;
                 recipeRevision = -1;
@@ -54,14 +52,15 @@ public class DecursioStagesEMI implements EmiPlugin {
         Minecraft.getInstance().execute(work);
     }
 
-    private void tick() {
+    private static void tick() {
+        var mc = Minecraft.getInstance();
+        if (mc.level == null || mc.player == null || !EmiReloadManager.isLoaded()) return;
         long revision = ClientRecipeVisibility.revision();
         if (recipeRevision != revision) {
             recipeRevision = revision;
             reloadPending = true;
         }
-        var mc = Minecraft.getInstance();
-        if (!reloadPending || mc.level == null || mc.player == null) return;
+        if (!reloadPending) return;
         reloadPending = false;
         EmiReloadManager.reload();
     }
@@ -83,6 +82,10 @@ public class DecursioStagesEMI implements EmiPlugin {
         if (player == null) return;
         var stageData = StageUtil.getPlayerData(player);
         if (stageData == null) return;
+
+        reloadPending = false;
+        long revision = ClientRecipeVisibility.revision();
+        recipeRevision = revision;
 
         var restrictions = RestrictionsData.getRegistry();
         List<String> hiddenRules = new ArrayList<>();

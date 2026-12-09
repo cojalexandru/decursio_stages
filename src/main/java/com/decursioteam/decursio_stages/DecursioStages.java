@@ -1,6 +1,7 @@
 package com.decursioteam.decursio_stages;
 
 import com.decursioteam.decursio_stages.commands.DecStagesCommands;
+import com.decursioteam.decursio_stages.compat.curios.CuriosCompatibility;
 import com.decursioteam.decursio_stages.config.CommonConfig;
 import com.decursioteam.decursio_stages.events.*;
 import com.decursioteam.decursio_stages.utils.NetworkUtil;
@@ -13,6 +14,10 @@ import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.ModContainer;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
+import com.decursioteam.decursio_stages.compat.ftbquests.DecursioQuestIntegration;
+import com.decursioteam.decursio_stages.orestaging.OreStages;
+import net.neoforged.fml.ModList;
+import net.neoforged.fml.event.lifecycle.FMLCommonSetupEvent;
 
 import static com.decursioteam.decursio_stages.DecursioStages.MOD_ID;
 
@@ -27,9 +32,9 @@ public class DecursioStages {
         container.registerConfig(ModConfig.Type.COMMON, CommonConfig.config, "decursio_stages/decursio_stages.toml");
 
         modBus.addListener(NETWORK::register);
-        if (net.neoforged.fml.ModList.get().isLoaded("ftbquests")) {
-            modBus.addListener((net.neoforged.fml.event.lifecycle.FMLCommonSetupEvent event) ->
-                    event.enqueueWork(com.decursioteam.decursio_stages.compat.ftbquests.DecursioQuestIntegration::register));
+        if (ModList.get().isLoaded("ftbquests")) {
+            modBus.addListener((FMLCommonSetupEvent event) ->
+                    event.enqueueWork(DecursioQuestIntegration::register));
         }
         DecStagesCommands.init(modBus);
 
@@ -40,10 +45,11 @@ public class DecursioStages {
         NeoForge.EVENT_BUS.register(new ItemEvents());
         NeoForge.EVENT_BUS.register(new BlockEvents());
         NeoForge.EVENT_BUS.register(new ContainerEvents());
+        CuriosCompatibility.register();
         NeoForge.EVENT_BUS.register(new MobEvents());
         NeoForge.EVENT_BUS.register(new StructureEvents());
         NeoForge.EVENT_BUS.register(new DimensionEvents());
-        NeoForge.EVENT_BUS.register(new com.decursioteam.decursio_stages.orestaging.OreStages());
+        NeoForge.EVENT_BUS.register(new OreStages());
     }
 
     private void registerReloadListener(AddReloadListenerEvent event) {

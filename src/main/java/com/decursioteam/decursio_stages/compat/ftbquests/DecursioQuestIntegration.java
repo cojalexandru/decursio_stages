@@ -7,7 +7,6 @@ import dev.ftb.mods.ftbquests.quest.reward.RewardTypes;
 import dev.ftb.mods.ftbquests.quest.task.TaskType;
 import dev.ftb.mods.ftbquests.quest.task.TaskTypes;
 
-/** Loaded only when FTB Quests is installed. */
 public final class DecursioQuestIntegration {
     public static TaskType DECURSIO_STAGE;
     public static RewardType DECURSIO_STAGE_REWARD;

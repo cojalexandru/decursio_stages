@@ -9,8 +9,11 @@ import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.neoforge.server.ServerLifecycleHooks;
 import java.util.*;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.event.server.ServerStoppedEvent;
+import net.neoforged.neoforge.event.tick.ServerTickEvent;
 
-@net.neoforged.fml.common.EventBusSubscriber(modid = DecursioStages.MOD_ID)
+@EventBusSubscriber(modid = DecursioStages.MOD_ID)
 public final class RestrictionSync {
     private static boolean pending;
     private static long revision;
@@ -27,11 +30,14 @@ public final class RestrictionSync {
         var current = registry.getRawRestrictions();
         Map<String, JsonObject> changed = new LinkedHashMap<>();
         current.forEach((id, json) -> { if (!json.equals(published.get(id))) changed.put(id, json); });
-        Set<String> removed = new HashSet<>(published.keySet()); removed.removeAll(current.keySet());
+        Set<String> removed = new HashSet<>(published.keySet());
+        removed.removeAll(current.keySet());
         if (!changed.isEmpty() || !removed.isEmpty()) {
             var delta = new SyncRestrictionsMessage(revision, ++revision, false, changed, removed);
-            Map<String, JsonObject> copy = new LinkedHashMap<>(); current.forEach((id, json) -> copy.put(id, json.deepCopy()));
-            published = Collections.unmodifiableMap(copy); snapshot = null;
+            Map<String, JsonObject> copy = new LinkedHashMap<>();
+            current.forEach((id, json) -> copy.put(id, json.deepCopy()));
+            published = Collections.unmodifiableMap(copy);
+            snapshot = null;
             var server = ServerLifecycleHooks.getCurrentServer();
             if (server != null) for (var player : server.getPlayerList().getPlayers())
                 if (initialized.contains(player.getUUID())) DecursioStages.NETWORK.sendToPlayer(player, delta);
@@ -39,23 +45,39 @@ public final class RestrictionSync {
         dataRevision = registry.revision();
         pending = false;
     }
+
     public static void sendSnapshot(ServerPlayer player) {
         publish();
         if (snapshot == null) snapshot = new SyncRestrictionsMessage(-1, revision, true, published, Set.of());
-        DecursioStages.NETWORK.sendToPlayer(player, snapshot); initialized.add(player.getUUID());
+        DecursioStages.NETWORK.sendToPlayer(player, snapshot);
+        initialized.add(player.getUUID());
     }
+
     public static void recover(ServerPlayer player) {
-        long tick = player.server.getTickCount(); Long previous = lastRecovery.get(player.getUUID());
-        if (previous != null && tick - previous < 20) { deferredRecovery.add(player.getUUID()); return; }
-        lastRecovery.put(player.getUUID(), tick); sendSnapshot(player);
+        long tick = player.server.getTickCount();
+        Long previous = lastRecovery.get(player.getUUID());
+        if (previous != null && tick - previous < 20) {
+            deferredRecovery.add(player.getUUID());
+            return;
+        }
+        lastRecovery.put(player.getUUID(), tick);
+        sendSnapshot(player);
     }
-    @SubscribeEvent public static void login(PlayerEvent.PlayerLoggedInEvent event) {
+
+    @SubscribeEvent
+    public static void login(PlayerEvent.PlayerLoggedInEvent event) {
         if (event.getEntity() instanceof ServerPlayer player) sendSnapshot(player);
     }
-    @SubscribeEvent public static void logout(PlayerEvent.PlayerLoggedOutEvent event) {
-        initialized.remove(event.getEntity().getUUID()); lastRecovery.remove(event.getEntity().getUUID()); deferredRecovery.remove(event.getEntity().getUUID());
+
+    @SubscribeEvent
+    public static void logout(PlayerEvent.PlayerLoggedOutEvent event) {
+        initialized.remove(event.getEntity().getUUID());
+        lastRecovery.remove(event.getEntity().getUUID());
+        deferredRecovery.remove(event.getEntity().getUUID());
     }
-    @SubscribeEvent public static void tick(net.neoforged.neoforge.event.tick.ServerTickEvent.Post event) {
+
+    @SubscribeEvent
+    public static void tick(ServerTickEvent.Post event) {
         if (pending) publish();
         var requests = deferredRecovery.iterator();
         while (requests.hasNext()) {
@@ -63,13 +85,27 @@ public final class RestrictionSync {
             if ((long) event.getServer().getTickCount() - lastRecovery.getOrDefault(id, Long.MIN_VALUE / 2) < 20) continue;
             requests.remove();
             var player = event.getServer().getPlayerList().getPlayer(id);
-            if (player != null) { lastRecovery.put(id, (long) event.getServer().getTickCount()); sendSnapshot(player); }
+            if (player != null) {
+                lastRecovery.put(id, (long) event.getServer().getTickCount());
+                sendSnapshot(player);
+            }
         }
     }
-    @SubscribeEvent public static void stopped(net.neoforged.neoforge.event.server.ServerStoppedEvent event) {
-        pending = false; revision = 0; dataRevision = -1; published = Map.of(); snapshot = null; initialized.clear(); lastRecovery.clear(); deferredRecovery.clear();
+
+    @SubscribeEvent
+    public static void stopped(ServerStoppedEvent event) {
+        pending = false;
+        revision = 0;
+        dataRevision = -1;
+        published = Map.of();
+        snapshot = null;
+        initialized.clear();
+        lastRecovery.clear();
+        deferredRecovery.clear();
     }
+
     public static void broadcast() {
-        var server = ServerLifecycleHooks.getCurrentServer(); if (server != null) server.execute(() -> pending = true);
+        var server = ServerLifecycleHooks.getCurrentServer();
+        if (server != null) server.execute(() -> pending = true);
     }
 }

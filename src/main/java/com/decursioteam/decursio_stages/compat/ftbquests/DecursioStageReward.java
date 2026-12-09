@@ -13,6 +13,7 @@ import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.api.distmarker.OnlyIn;
+import net.minecraft.core.HolderLookup;
 
 import static com.decursioteam.decursio_stages.utils.StageUtil.addStage;
 import static com.decursioteam.decursio_stages.utils.StageUtil.removeStage;
@@ -30,7 +31,7 @@ public class DecursioStageReward extends Reward {
         return DecursioQuestIntegration.DECURSIO_STAGE_REWARD;
     }
 
-    public void writeData(CompoundTag nbt, net.minecraft.core.HolderLookup.Provider registries) {
+    public void writeData(CompoundTag nbt, HolderLookup.Provider registries) {
         super.writeData(nbt, registries);
         nbt.putString("stage", this.stage);
         if (this.remove) {
@@ -39,7 +40,7 @@ public class DecursioStageReward extends Reward {
 
     }
 
-    public void readData(CompoundTag nbt, net.minecraft.core.HolderLookup.Provider registries) {
+    public void readData(CompoundTag nbt, HolderLookup.Provider registries) {
         super.readData(nbt, registries);
         this.stage = nbt.getString("stage");
         this.remove = nbt.getBoolean("remove");

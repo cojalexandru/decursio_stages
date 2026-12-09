@@ -3,7 +3,6 @@ package com.decursioteam.decursio_stages.network;
 import com.decursioteam.decursio_stages.network.messages.SyncRestrictionsMessage;
 import java.util.function.Consumer;
 
-/** Revision/recovery state independent of the client transport and rendering lifecycle. */
 public final class RestrictionSyncState {
     public enum Result { APPLIED, IGNORED, REQUEST_SNAPSHOT }
     private static final int RETRY_TICKS = 100;
@@ -32,12 +31,15 @@ public final class RestrictionSyncState {
         return true;
     }
 
-    /** Called only while connected. */
     public boolean retry() {
         if (!recoveryPending || --recoveryTicks > 0) return false;
         recoveryTicks = RETRY_TICKS;
         return true;
     }
 
-    public void reset() { revision = -1; recoveryPending = false; recoveryTicks = 0; }
+    public void reset() {
+        revision = -1;
+        recoveryPending = false;
+        recoveryTicks = 0;
+    }
 }

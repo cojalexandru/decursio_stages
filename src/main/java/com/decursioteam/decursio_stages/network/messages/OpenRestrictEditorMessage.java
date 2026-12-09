@@ -21,7 +21,8 @@ import java.util.Map;
  */
 public class OpenRestrictEditorMessage implements CustomPacketPayload {
     public static final Type<OpenRestrictEditorMessage> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath("decursio_stages", "openrestricteditormessage"));
-    @Override public Type<OpenRestrictEditorMessage> type() { return TYPE; }
+    @Override
+    public Type<OpenRestrictEditorMessage> type() { return TYPE; }
 
     private final Map<String, JsonObject> restrictions;
     @Nullable private final String select;

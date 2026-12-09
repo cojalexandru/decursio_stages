@@ -12,6 +12,8 @@ import net.minecraft.world.level.material.Fluid;
 import net.minecraft.core.registries.BuiltInRegistries;
 
 import java.util.Set;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.tags.TagKey;
 
 public class ResourceUtil {
 
@@ -25,7 +27,7 @@ public class ResourceUtil {
             if (exception.getFluid() != null && BuiltInRegistries.FLUID.containsKey(exception.getFluid())
                     && fluid.isSame(BuiltInRegistries.FLUID.get(exception.getFluid()))) return true;
             if (exception.getFluidTag() != null
-                    && fluid.is(net.minecraft.tags.TagKey.create(net.minecraft.core.registries.Registries.FLUID, exception.getFluidTag()))) return true;
+                    && fluid.is(TagKey.create(Registries.FLUID, exception.getFluidTag()))) return true;
         }
         return false;
     }
@@ -39,7 +41,7 @@ public class ResourceUtil {
             if (entry.getFluid() != null) {
                 if (fluid.isSame(entry.getFluid())) return true;
             } else if (entry.getTag() != null) {
-                if (fluid.is(net.minecraft.tags.TagKey.create(net.minecraft.core.registries.Registries.FLUID, entry.getTag()))) return true;
+                if (fluid.is(TagKey.create(Registries.FLUID, entry.getTag()))) return true;
             } else if (entry.getMod() != null) {
                 if (id.getNamespace().equals(entry.getMod())) return true;
             }
@@ -47,7 +49,6 @@ public class ResourceUtil {
         return false;
     }
 
-    /** Read-only collection views, rebuilt together with the restriction registry. */
     public static Set<String> getMods(String restriction) {
         return RestrictionsData.getRegistry().compiled(restriction).mods;
     }

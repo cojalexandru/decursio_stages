@@ -66,7 +66,10 @@ public class DecursioStagesREI implements REIClientPlugin {
     @Override
     public void registerBasicEntryFiltering(BasicFilteringRule<?> rule) {
         if (filteringRule == rule) updates.catalogChanged();
-        else { filteringRule = rule; updates.runtimeChanged(); }
+        else {
+            filteringRule = rule;
+            updates.runtimeChanged();
+        }
     }
 
     @Override
@@ -88,18 +91,21 @@ public class DecursioStagesREI implements REIClientPlugin {
             return List.of(new Rectangle(b.getX(), b.getY(), b.getWidth(), b.getHeight()));
         });
         registry.registerDraggableStackVisitor(new DraggableStackVisitor<RestrictEditorScreen>() {
-            @Override public <R extends Screen> boolean isHandingScreen(R screen) {
+            @Override
+            public <R extends Screen> boolean isHandingScreen(R screen) {
                 return screen instanceof RestrictEditorScreen;
             }
             private boolean supported(EntryStack<?> stack) {
                 return stack.getType() == VanillaEntryTypes.ITEM || stack.getType() == VanillaEntryTypes.FLUID;
             }
-            @Override public Stream<BoundsProvider> getDraggableAcceptingBounds(DraggingContext<RestrictEditorScreen> context, DraggableStack dragged) {
+            @Override
+            public Stream<BoundsProvider> getDraggableAcceptingBounds(DraggingContext<RestrictEditorScreen> context, DraggableStack dragged) {
                 if (!supported(dragged.getStack())) return Stream.empty();
                 var b = context.getScreen().dropBounds();
                 return Stream.of(BoundsProvider.ofRectangle(new Rectangle(b.getX(), b.getY(), b.getWidth(), b.getHeight())));
             }
-            @Override public DraggedAcceptorResult acceptDraggedStack(DraggingContext<RestrictEditorScreen> context, DraggableStack dragged) {
+            @Override
+            public DraggedAcceptorResult acceptDraggedStack(DraggingContext<RestrictEditorScreen> context, DraggableStack dragged) {
                 var screen = context.getScreen();
                 var point = context.getCurrentPosition();
                 var stack = dragged.getStack();

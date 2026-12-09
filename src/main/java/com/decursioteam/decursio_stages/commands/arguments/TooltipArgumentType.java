@@ -16,7 +16,6 @@ public class TooltipArgumentType implements ArgumentType<String> {
     private final Set<String> TOOLTIP_ARGUMENTS = Set.of("ALWAYS", "NONE", "ADVANCED");
 
     public TooltipArgumentType() {
-        // empty
     }
 
     @Override

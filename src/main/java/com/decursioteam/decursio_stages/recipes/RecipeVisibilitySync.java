@@ -28,7 +28,8 @@ public final class RecipeVisibilitySync {
         return new ClientboundRecipePacket(packet.getState(), recipes, highlights, packet.getBookSettings());
     }
 
-    @SubscribeEvent public static void tick(PlayerTickEvent.Post event) {
+    @SubscribeEvent
+    public static void tick(PlayerTickEvent.Post event) {
         if (!(event.getEntity() instanceof ServerPlayer player)) return;
         var manager = player.server.getRecipeManager();
         State current = new State(RecipeStages.policy(player), manager.getRecipes());
@@ -37,7 +38,9 @@ public final class RecipeVisibilitySync {
         player.getRecipeBook().sendInitialRecipeBook(player);
     }
 
-    @SubscribeEvent public static void logout(PlayerEvent.PlayerLoggedOutEvent event) { STATES.remove(event.getEntity().getUUID()); }
-    @SubscribeEvent public static void stopped(ServerStoppedEvent event) { STATES.clear(); }
+    @SubscribeEvent
+    public static void logout(PlayerEvent.PlayerLoggedOutEvent event) { STATES.remove(event.getEntity().getUUID()); }
+    @SubscribeEvent
+    public static void stopped(ServerStoppedEvent event) { STATES.clear(); }
     private RecipeVisibilitySync() {}
 }

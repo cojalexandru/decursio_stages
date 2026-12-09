@@ -26,7 +26,9 @@ import java.util.*;
 
 @EventBusSubscriber(modid = "decursio_stages")
 public final class ProcessorRecipes {
-    public static final String OWNER = "decursio_recipe_owner", INSERTER = "decursio_recipe_inserter", RECEIPTS = "decursio_recipe_receipts";
+    public static final String OWNER= "decursio_recipe_owner";
+    public static final String INSERTER = "decursio_recipe_inserter";
+    public static final String RECEIPTS = "decursio_recipe_receipts";
     public static final ThreadLocal<String> DROPS = new ThreadLocal<>();
     private record Cached(long tick, StagesData stages, String status) {}
     public record Responsibility(UUID id, boolean fake, ServerPlayer online, StagesData stages, String status, long cacheAge) {
@@ -52,7 +54,6 @@ public final class ProcessorRecipes {
         setResponsibility(entity, placement, player.getUUID(), player instanceof FakePlayer);
     }
 
-    /** A null UUID clears only the chosen responsibility; output provenance is preserved. */
     public static void setResponsibility(BlockEntity entity, boolean placement, UUID id, boolean fake) {
         if (!processor(entity)) throw new IllegalArgumentException("Not a supported recipe processor");
         String key = placement ? OWNER : INSERTER;
@@ -67,7 +68,6 @@ public final class ProcessorRecipes {
         entity.setChanged();
     }
 
-    /** Uses the same bounded offline cache for enforcement and diagnostic snapshots. */
     public static Responsibility responsibility(BlockEntity entity, boolean placement) {
         String key = placement ? OWNER : INSERTER;
         String stored = entity.getPersistentData().getString(key);
@@ -103,7 +103,8 @@ public final class ProcessorRecipes {
         return new Responsibility(id, fake, null, cached.stages, cached.status, tick - cached.tick);
     }
 
-    @SubscribeEvent public static void placed(BlockEvent.EntityPlaceEvent event) {
+    @SubscribeEvent
+    public static void placed(BlockEvent.EntityPlaceEvent event) {
         if (event.getEntity() instanceof ServerPlayer player && event.getLevel().getBlockEntity(event.getPos()) != null) {
             assign(event.getLevel().getBlockEntity(event.getPos()), player, true);
         }
@@ -158,8 +159,11 @@ public final class ProcessorRecipes {
         var input = new SingleRecipeInput(entity.getItem(0));
         int count = recipe.value() instanceof AbstractCookingRecipe cooking ? cooking.assemble(input, entity.getLevel().registryAccess()).getCount() : 1;
         String previous = entity.getItem(2).getCount() <= count ? "" : entity.getPersistentData().getString(RECEIPTS);
-        var ids = new LinkedHashSet<>(List.of(previous.split(","))); ids.remove(""); ids.add(recipe.id().toString());
-        entity.getPersistentData().putString(RECEIPTS, String.join(",", ids)); entity.setChanged();
+        var ids = new LinkedHashSet<>(List.of(previous.split(",")));
+        ids.remove("");
+        ids.add(recipe.id().toString());
+        entity.getPersistentData().putString(RECEIPTS, String.join(",", ids));
+        entity.setChanged();
     }
 
     public static Map<BlockEntity, List<ItemStack>> inputs(AbstractContainerMenu menu) {
@@ -167,7 +171,9 @@ public final class ProcessorRecipes {
         for (var slot : menu.slots) if (slot.container instanceof BlockEntity entity && processor(entity) && entity instanceof Container container)
             result.computeIfAbsent(entity, ignored -> {
                 int size = entity instanceof AbstractFurnaceBlockEntity ? 1 : container.getContainerSize();
-                var list = new ArrayList<ItemStack>(); for (int i = 0; i < size; i++) list.add(container.getItem(i).copy()); return list;
+                var list = new ArrayList<ItemStack>();
+                for (int i = 0; i < size; i++) list.add(container.getItem(i).copy());
+                return list;
             });
         return result;
     }
@@ -185,20 +191,28 @@ public final class ProcessorRecipes {
         }
     }
 
-    /** Restore an outer context as well as cleaning up after a failed/nested drop operation. */
     public static void withDrops(String recipe, Runnable work) {
         String previous = DROPS.get();
         DROPS.set(recipe);
         try { work.run(); }
-        finally { if (previous == null) DROPS.remove(); else DROPS.set(previous); }
+        finally {
+            if (previous == null) DROPS.remove();
+            else DROPS.set(previous);
+        }
     }
 
-    @SubscribeEvent public static void drops(EntityJoinLevelEvent event) {
+    @SubscribeEvent
+    public static void drops(EntityJoinLevelEvent event) {
         if (event.getEntity() instanceof ItemEntity item && DROPS.get() != null) {
             item.getPersistentData().putString(RECEIPTS, DROPS.get());
         }
     }
 
-    @SubscribeEvent public static void stopped(ServerStoppedEvent event) { OFFLINE.clear(); DROPS.remove(); }
+    @SubscribeEvent
+    public static void stopped(ServerStoppedEvent event) {
+        OFFLINE.clear();
+        DROPS.remove();
+    }
+
     private ProcessorRecipes() {}
 }

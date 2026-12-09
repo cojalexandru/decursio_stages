@@ -5,7 +5,6 @@ import net.minecraft.server.level.ServerPlayer;
 import java.util.List;
 import java.util.Locale;
 
-/** Server-script binding. Uses the same events, persistence and sync as commands. */
 public final class StageBindings {
     private StageBindings() {}
 
@@ -25,22 +24,22 @@ public final class StageBindings {
         return StageUtil.hasStage(player, normalizeStage(stage));
     }
 
-    public static boolean add(ServerPlayer player, String stage) {
+    private static boolean setStage(ServerPlayer player, String stage, boolean add) {
         requireServerThread(player);
         stage = normalizeStage(stage);
         var data = StageUtil.getPlayerData(player);
-        if (data == null || data.hasStage(stage)) return false;
-        StageUtil.addStage(player, stage);
-        return data.hasStage(stage);
+        if (data == null || data.hasStage(stage) == add) return false;
+        if (add) StageUtil.addStage(player, stage);
+        else StageUtil.removeStage(player, stage);
+        return data.hasStage(stage) == add;
+    }
+
+    public static boolean add(ServerPlayer player, String stage) {
+        return setStage(player, stage, true);
     }
 
     public static boolean remove(ServerPlayer player, String stage) {
-        requireServerThread(player);
-        stage = normalizeStage(stage);
-        var data = StageUtil.getPlayerData(player);
-        if (data == null || !data.hasStage(stage)) return false;
-        StageUtil.removeStage(player, stage);
-        return !data.hasStage(stage);
+        return setStage(player, stage, false);
     }
 
     public static int clear(ServerPlayer player) {

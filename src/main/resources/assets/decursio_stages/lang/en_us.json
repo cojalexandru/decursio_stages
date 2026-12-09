@@ -33,7 +33,7 @@
   "decursio_stages.tooltip.stage.stage": "%s",
   "decursio_stages.tooltip.pickup": "You won't be able to pickup this item!",
   "decursio_stages.tooltip.playerinventory": "This item will be dropped from your inventory!",
-  "decursio_stages.tooltip.playerequipment": "This item will be dropped from your equipment slots!",
+  "decursio_stages.tooltip.playerequipment": "This item will be dropped from armor and supported accessory slots!",
   "decursio_stages.tooltip.usableitems": "You won't be able to use this item!",
   "decursio_stages.tooltip.usableblocks": "You won't be able to place or use this block!",
   "decursio_stages.tooltip.hideinjei": "This item will be hidden in JEI!",
