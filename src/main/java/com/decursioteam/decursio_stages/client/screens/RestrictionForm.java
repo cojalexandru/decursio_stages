@@ -8,8 +8,8 @@ import net.minecraft.world.entity.MobCategory;
 
 import java.util.Arrays;
 import java.util.List;
+import com.decursioteam.decursio_stages.datagen.RestrictionSchema;
 
-/** Field definitions shared by the form widgets and their validation. */
 final class RestrictionForm {
     enum Kind { TEXT, ID, MOD, NUMBER, BOOLEAN, CHOICE, IDS, STRINGS, CHOICES, OBJECTS, COMPONENTS }
 
@@ -43,6 +43,8 @@ final class RestrictionForm {
     }
 
     private static final List<Field> RECIPE_SELECTOR = List.of(
+            field("output", "Output item ID", Kind.ID, false, "Item or block item produced by the recipe."),
+            field("type", "Recipe type", Kind.ID, false, "Optional recipe type, e.g. minecraft:smelting."),
             field("recipe", "Recipe ID", Kind.ID, false, "Exact recipe ID, e.g. minecraft:diamond_sword. Leave blank to disable this filter."),
             field("mod", "Mod ID", Kind.MOD, false, "Mod namespace, e.g. mekanism. Leave blank to disable this filter."),
             field("tag", "Output item tag", Kind.ID, false, "Output item tag ID, e.g. minecraft:planks. Leave blank to disable this filter."));
@@ -125,7 +127,7 @@ final class RestrictionForm {
     }
 
     static void validate(Field field, JsonElement value, String path) {
-        com.decursioteam.decursio_stages.datagen.RestrictionSchema.validateField(field.key(), value, field.required(), path);
+        RestrictionSchema.validateField(field.key(), value, field.required(), path);
     }
 
     private RestrictionForm() {}

@@ -11,6 +11,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.*;
 import java.util.Optional;
+import net.minecraft.world.item.ItemStack;
 
 @Mixin(CrafterBlock.class)
 public abstract class CrafterRecipeMixin {
@@ -20,7 +21,7 @@ public abstract class CrafterRecipeMixin {
         return ProcessorRecipes.select(entity, RecipeType.CRAFTING, entity.asCraftInput(), original);
     }
     @com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod(method = "dispenseItem")
-    private void decstages$drops(ServerLevel level, BlockPos pos, CrafterBlockEntity entity, net.minecraft.world.item.ItemStack stack,
+    private void decstages$drops(ServerLevel level, BlockPos pos, CrafterBlockEntity entity, ItemStack stack,
             BlockState state, RecipeHolder<?> recipe, com.llamalad7.mixinextras.injector.wrapoperation.Operation<Void> original) {
         ProcessorRecipes.withDrops(recipe.id().identifier().toString(), () -> original.call(level, pos, entity, stack, state, recipe));
     }

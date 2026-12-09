@@ -84,18 +84,29 @@ public class BlockEvents {
         return closest;
     }
 
-    @SubscribeEvent
-    public void onBlockPlace(BlockEvent.EntityPlaceEvent event) {
-        if (!(event.getEntity() instanceof Player player)) return;
+    @FunctionalInterface
+    private interface BlockRestrictionHandler {
+        void accept(Restrictions restriction, CompiledRestriction compiled, ItemStack blockStack, boolean unlocked);
+    }
 
+    private static void forEachBlockRestriction(LevelAccessor level, BlockPos pos, Player player, BlockRestrictionHandler handler) {
         var registry = RestrictionsData.getRegistry();
-        ItemStack blockStack = new ItemStack(event.getLevel().getBlockState(event.getPos()).getBlock().asItem());
+        ItemStack blockStack = new ItemStack(level.getBlockState(pos).getBlock().asItem());
 
         registry.getRestrictions().forEach((name, restriction) -> {
             if (!appliesTo(restriction, player)) return;
 
             String stage = restriction.getData().getStage().toLowerCase(Locale.ROOT);
             boolean unlocked = hasStage(player, stage);
+            handler.accept(restriction, registry.compiled(name), blockStack, unlocked);
+        });
+    }
+
+    @SubscribeEvent
+    public void onBlockPlace(BlockEvent.EntityPlaceEvent event) {
+        if (!(event.getEntity() instanceof Player player)) return;
+
+        forEachBlockRestriction(event.getLevel(), event.getPos(), player, (restriction, compiled, blockStack, unlocked) -> {
             if (!player.level().isClientSide() && unlocked
                     && blocksStructureAction(event.getLevel(), event.getPos(), restriction,
                     StructureRestriction::getCanPlaceBlock, StructureRestriction::getCanPlaceBlockList)) {
@@ -103,7 +114,7 @@ public class BlockEvents {
             }
 
             if (!restriction.getSettingsCodec().getUsableBlocks() && !unlocked
-                    && registry.compiled(name).matches(blockStack, ResourceUtil.CHECK_TYPES.ALL)) {
+                    && compiled.matches(blockStack, ResourceUtil.CHECK_TYPES.ALL)) {
                 event.setCanceled(true);
                 player.sendOverlayMessage(Utils.BLOCK_INTERACT_WARN);
             }
@@ -115,14 +126,7 @@ public class BlockEvents {
         Player player = event.getEntity();
         if (player == null) return;
 
-        var registry = RestrictionsData.getRegistry();
-        ItemStack blockStack = new ItemStack(event.getLevel().getBlockState(event.getPos()).getBlock().asItem());
-
-        registry.getRestrictions().forEach((name, restriction) -> {
-            if (!appliesTo(restriction, player)) return;
-
-            String stage = restriction.getData().getStage().toLowerCase(Locale.ROOT);
-            boolean unlocked = hasStage(player, stage);
+        forEachBlockRestriction(event.getLevel(), event.getPos(), player, (restriction, compiled, blockStack, unlocked) -> {
             if (!player.level().isClientSide() && unlocked
                     && blocksStructureAction(event.getLevel(), event.getPos(), restriction,
                     StructureRestriction::getCanUseBlock, StructureRestriction::getUseBlockList)) {
@@ -130,7 +134,7 @@ public class BlockEvents {
             }
 
             if (!restriction.getSettingsCodec().getUsableBlocks() && !unlocked
-                    && registry.compiled(name).matches(blockStack, ResourceUtil.CHECK_TYPES.ALL)) {
+                    && compiled.matches(blockStack, ResourceUtil.CHECK_TYPES.ALL)) {
                 event.setCanceled(true);
                 player.sendOverlayMessage(Utils.BLOCK_INTERACT_ERROR);
             }
@@ -174,14 +178,7 @@ public class BlockEvents {
     @SubscribeEvent
     public void onPlayerDestroyBlock(BreakBlockEvent event) {
         Player player = event.getPlayer();
-        var registry = RestrictionsData.getRegistry();
-        ItemStack blockStack = new ItemStack(event.getLevel().getBlockState(event.getPos()).getBlock().asItem());
-
-        registry.getRestrictions().forEach((name, restriction) -> {
-            if (!appliesTo(restriction, player)) return;
-
-            String stage = restriction.getData().getStage().toLowerCase(Locale.ROOT);
-            boolean unlocked = hasStage(player, stage);
+        forEachBlockRestriction(event.getLevel(), event.getPos(), player, (restriction, compiled, blockStack, unlocked) -> {
             if (!player.level().isClientSide() && unlocked
                     && blocksStructureAction(event.getLevel(), event.getPos(), restriction,
                     StructureRestriction::getCanBreakBlock, StructureRestriction::getBreakBlockList)) {
@@ -189,7 +186,7 @@ public class BlockEvents {
             }
 
             if (!restriction.getSettingsCodec().getDestroyableBlocks() && !unlocked
-                    && registry.compiled(name).matches(blockStack, ResourceUtil.CHECK_TYPES.ALL)) {
+                    && compiled.matches(blockStack, ResourceUtil.CHECK_TYPES.ALL)) {
                 event.setCanceled(true);
                 player.sendOverlayMessage(Utils.BLOCK_DESTROY_ERROR);
             }
@@ -201,21 +198,13 @@ public class BlockEvents {
         Player player = event.getEntity();
         if (player == null) return;
 
-        var registry = RestrictionsData.getRegistry();
-        ItemStack blockStack = new ItemStack(event.getLevel().getBlockState(event.getPos()).getBlock().asItem());
-
-        registry.getRestrictions().forEach((name, restriction) -> {
-            if (!appliesTo(restriction, player)) return;
-
-            String stage = restriction.getData().getStage().toLowerCase(Locale.ROOT);
-            boolean unlocked = hasStage(player, stage);
+        forEachBlockRestriction(event.getLevel(), event.getPos(), player, (restriction, compiled, blockStack, unlocked) -> {
             if (!player.level().isClientSide() && unlocked
                     && blocksStructureAction(event.getLevel(), event.getPos(), restriction,
                     StructureRestriction::getCanBreakBlock, StructureRestriction::getBreakBlockList)) {
                 event.setCanceled(true);
             }
 
-            CompiledRestriction compiled = registry.compiled(name);
             if (!restriction.getSettingsCodec().getUsableBlocks() && !unlocked
                     && compiled.matches(blockStack, ResourceUtil.CHECK_TYPES.ALL)) {
                 player.sendOverlayMessage(Utils.BLOCK_INTERACT_WARN);

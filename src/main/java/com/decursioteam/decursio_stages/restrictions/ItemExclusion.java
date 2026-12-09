@@ -62,7 +62,6 @@ public class ItemExclusion {
         return compoundTag;
     }
 
-    /** Fluid exception: keeps this fluid usable/visible even if its mod or a fluid tag is restricted. */
     @Nullable
     public Identifier getFluid() {
         return fluid;

@@ -9,7 +9,6 @@ import java.nio.file.Path;
 import java.time.Instant;
 import java.util.*;
 
-/** Bounded diagnostic history; stage snapshots awaiting retry live separately in StagesHandler. */
 public final class StageSaveStatus {
     private record Issue(String name, Path file, String message, Instant attempted, boolean resolved, long notified) {}
     private static final Map<UUID, Issue> ISSUES = new LinkedHashMap<>();
@@ -28,19 +27,23 @@ public final class StageSaveStatus {
                 player.sendSystemMessage(Component.literal("Could not persist/load stages for " + name + ". Use /decstages diagnose saves for details.").withStyle(ChatFormatting.RED));
         }
     }
+
     public static void recovered(UUID uuid, String name, Path file) {
         put(uuid, new Issue(name, file, "Loaded the backup; primary will be repaired on save.", Instant.now(), false, System.nanoTime()));
         DecursioStages.LOGGER.warn("Recovered stages for {} ({}) from {}", name, uuid, StageFileStore.backup(file));
     }
+
     public static void success(UUID uuid) {
         Issue issue = ISSUES.get(uuid);
         if (issue != null && !issue.resolved) put(uuid, new Issue(issue.name, issue.file, issue.message, Instant.now(), true, issue.notified));
     }
+
     private static void put(UUID uuid, Issue issue) {
         ISSUES.remove(uuid);
         if (ISSUES.size() >= 128) ISSUES.remove(ISSUES.keySet().iterator().next());
         ISSUES.put(uuid, issue);
     }
+
     public static List<String> report(UUID only) {
         List<String> lines = new ArrayList<>();
         ISSUES.forEach((uuid, issue) -> {

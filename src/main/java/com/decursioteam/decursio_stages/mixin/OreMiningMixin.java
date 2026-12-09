@@ -18,6 +18,7 @@ public abstract class OreMiningMixin {
     private BlockState decstages$mining(ServerLevel level, BlockPos pos) {
         return OreStages.miningState(player, level.getBlockState(pos));
     }
+
     @Redirect(method = "useItemOn", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/Level;getBlockState(Lnet/minecraft/core/BlockPos;)Lnet/minecraft/world/level/block/state/BlockState;"))
     private BlockState decstages$interaction(Level level, BlockPos pos) {
         return OreStages.miningState(player, level.getBlockState(pos));

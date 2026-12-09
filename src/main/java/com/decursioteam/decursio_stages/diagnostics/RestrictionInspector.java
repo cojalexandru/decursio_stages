@@ -13,8 +13,9 @@ import net.minecraft.world.item.ItemStack;
 
 import java.util.*;
 import java.util.function.Predicate;
+import com.decursioteam.decursio_stages.persistence.StageSaveStatus;
+import net.neoforged.neoforge.common.util.FakePlayer;
 
-/** On-demand server diagnostics. Outcomes use the same compiled matcher as enforcement. */
 public final class RestrictionInspector {
     private RestrictionInspector() {}
 
@@ -44,7 +45,6 @@ public final class RestrictionInspector {
                 if (id.getNamespace().equals(data.getModList().get(i))) conditions.add("modList[" + i + "]: @" + id.getNamespace());
             for (int i = 0; i < data.getExceptionList().size(); i++) {
                 var exception = data.getExceptionList().get(i);
-                // Exactly the selector precedence used by CompiledRestriction.
                 boolean applies = exception.getResourceLocation() != null
                         ? id.equals(exception.getResourceLocation()) && (exception.getCompoundNBT() == null
                         || NBTComparisonUtil.areNBTCompoundsEqual(exception.getCompoundNBT(), ItemDataUtil.get(stack)))
@@ -80,11 +80,11 @@ public final class RestrictionInspector {
         lines.add("Priority: cumulative; ANY active matching rule can deny. Exceptions bypass only their own rule.");
         var matches = matches(stack, stage -> StageUtil.hasStage(player, stage), stage -> stored != null && stored.hasStage(stage));
         Map<String, List<String>> actions = new LinkedHashMap<>();
-        for (String action : List.of("Use/attack", "Pickup", "Inventory removal", "Armor removal", "Recipe viewer hiding", "Current menu removal", "Crafting grid removal"))
+        for (String action : List.of("Use/attack", "Pickup", "Inventory removal", "Equipment removal", "Recipe viewer hiding", "Current menu removal", "Crafting grid removal"))
             actions.put(action, new ArrayList<>());
         Set<String> stages = new TreeSet<>(), viewerStages = new TreeSet<>();
         String menu = player.containerMenu.getClass().getName();
-        boolean fake = player instanceof net.neoforged.neoforge.common.util.FakePlayer;
+        boolean fake = player instanceof FakePlayer;
         for (var match : matches) {
             var settings = RestrictionsData.getRestrictionData(match.rule()).getSettingsCodec();
             if (match.matches() && !match.stagePresent()) {
@@ -93,7 +93,7 @@ public final class RestrictionInspector {
                 if (!settings.getCanPickup()) actions.get("Pickup").add(match.rule());
                 if (!fake || settings.getApplyToFakePlayers()) {
                     if (settings.getCheckPlayerInventory()) actions.get("Inventory removal").add(match.rule());
-                    if (settings.getCheckPlayerEquipment()) actions.get("Armor removal").add(match.rule());
+                    if (settings.getCheckPlayerEquipment()) actions.get("Equipment removal").add(match.rule());
                     if (settings.getContainerListWhitelist() != ResourceUtil.getContainers(match.rule()).contains(menu)
                             && player.containerMenu != player.inventoryMenu) actions.get("Current menu removal").add(match.rule());
                     if (settings.getContainerListWhitelist() != ResourceUtil.getContainers(match.rule()).contains("decursio_stages.inventoryMenu.CraftingGrid"))
@@ -101,11 +101,12 @@ public final class RestrictionInspector {
                 }
             }
             if (match.matches() && !match.storedStage() && settings.getHideInJEI()) {
-                actions.get("Recipe viewer hiding").add(match.rule()); viewerStages.add(match.stage());
+                actions.get("Recipe viewer hiding").add(match.rule());
+                viewerStages.add(match.stage());
             }
         }
         actions.forEach((action, rules) -> lines.add(action + ": " + (rules.isEmpty() ? "allowed by item rules" : "BLOCKED by " + String.join(", ", rules))));
-        lines.add("Menu context: " + menu + "; armor removal is checked when armor changes. Block interactions and structure rules are separate contexts.");
+        lines.add("Menu context: " + menu + "; vanilla armor is checked when equipment changes, and functional Curios slots are checked when compatibility is active. Block interactions and structure rules are separate contexts.");
         lines.add(stages.isEmpty() ? "No missing-stage item rule currently applies."
                 : "To bypass all active item rules, grant: " + String.join(", ", stages) + ". Stage Check scripts may override stored stages; inspect the player to verify.");
         if (!viewerStages.isEmpty()) lines.add("Viewer visibility also requires stored stages: " + String.join(", ", viewerStages) + ". Granting only an effective Check override does not sync a stored stage.");
@@ -136,7 +137,10 @@ public final class RestrictionInspector {
         List<String> group = new ArrayList<>();
         json.entrySet().forEach(entry -> {
             group.add(entry.getKey() + "=" + entry.getValue());
-            if (group.size() == 3) { lines.add("  Effective settings: " + String.join(", ", group)); group.clear(); }
+            if (group.size() == 3) {
+                lines.add("  Effective settings: " + String.join(", ", group));
+                group.clear();
+            }
         });
         if (!group.isEmpty()) lines.add("  Effective settings: " + String.join(", ", group));
         return lines;
@@ -196,7 +200,7 @@ public final class RestrictionInspector {
                     + (effective != stored.contains(stage) ? " [OVERRIDDEN by a stage Check handler]" : "")
                     + " | rules: " + (linked.isEmpty() ? "none (unreferenced stored stage)" : String.join(", ", linked)));
         }
-        lines.addAll(com.decursioteam.decursio_stages.persistence.StageSaveStatus.report(player.getUUID()));
+        lines.addAll(StageSaveStatus.report(player.getUUID()));
         lines.add("Effective checks include stage Check events/KubeJS on this server. Client recipe viewers use synchronized stored stages.");
         lines.add("Use /decstages explain " + player.getName().getString() + " to diagnose the item in this player's main hand.");
         return lines;

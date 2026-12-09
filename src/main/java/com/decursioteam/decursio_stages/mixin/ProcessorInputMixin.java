@@ -18,6 +18,7 @@ public abstract class ProcessorInputMixin {
     private void decstages$before(int slot, int button, ContainerInput type, Player player, CallbackInfo ci) {
         if (player instanceof ServerPlayer) decstages$before = ProcessorRecipes.inputs((AbstractContainerMenu) (Object) this);
     }
+
     @Inject(method = "clicked", at = @At("RETURN"))
     private void decstages$after(int slot, int button, ContainerInput type, Player player, CallbackInfo ci) {
         if (player instanceof ServerPlayer serverPlayer) ProcessorRecipes.inserted((AbstractContainerMenu) (Object) this, serverPlayer, decstages$before);

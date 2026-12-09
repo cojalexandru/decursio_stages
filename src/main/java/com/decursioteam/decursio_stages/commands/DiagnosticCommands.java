@@ -18,8 +18,10 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.ItemStack;
 
 import java.util.*;
+import com.decursioteam.decursio_stages.datagen.RestrictionReloadStatus;
+import com.decursioteam.decursio_stages.recipes.RecipeStages;
+import com.decursioteam.decursio_stages.utils.StagesHandler;
 
-/** Operator-only, read-only reports, paged in chat with per-requester snapshots. */
 final class DiagnosticCommands {
     private static final int PAGE_SIZE = 10;
     private static final Map<String, Report> REPORTS = new LinkedHashMap<>();
@@ -45,9 +47,9 @@ final class DiagnosticCommands {
                         "/decstages diagnose saves — stage storage failures, recovery and queued retries.",
                         "Use the clickable Previous/Next controls, or /decstages diagnose page <number>.",
                         "Reports are read-only server snapshots, retained for five minutes. Run the original command again to refresh.")))
-                .then(Commands.literal("saves").executes(ctx -> show(ctx.getSource(), "Player stage storage", com.decursioteam.decursio_stages.utils.StagesHandler.persistenceReport())))
+                .then(Commands.literal("saves").executes(ctx -> show(ctx.getSource(), "Player stage storage", StagesHandler.persistenceReport())))
                 .then(Commands.literal("reload").executes(ctx -> show(ctx.getSource(), "Restriction reload status",
-                        com.decursioteam.decursio_stages.datagen.RestrictionReloadStatus.report())))
+                        RestrictionReloadStatus.report())))
                 .then(Commands.literal("page").then(Commands.argument("number", IntegerArgumentType.integer(1))
                         .executes(ctx -> page(ctx.getSource(), IntegerArgumentType.getInteger(ctx, "number"))))));
         root.then(Commands.literal("explain").requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
@@ -60,7 +62,7 @@ final class DiagnosticCommands {
                 .then(Commands.literal("recipe").then(Commands.argument("player", EntityArgument.player())
                 .then(Commands.argument("id", IdentifierArgument.id())
                 .suggests((ctx, builder) -> SharedSuggestionProvider.suggest(ctx.getSource().getServer().getRecipeManager().getRecipes().stream().map(recipe -> recipe.id().identifier().toString()), builder))
-                .executes(ctx -> show(ctx.getSource(), "Recipe restriction", com.decursioteam.decursio_stages.recipes.RecipeStages.explain(
+                .executes(ctx -> show(ctx.getSource(), "Recipe restriction", RecipeStages.explain(
                         EntityArgument.getPlayer(ctx, "player"), IdentifierArgument.getId(ctx, "id"))))))));
         root.then(Commands.literal("inspect").requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
                 .executes(ctx -> inspect(ctx.getSource(), ctx.getSource().getPlayerOrException()))
@@ -127,10 +129,14 @@ final class DiagnosticCommands {
         Report report = REPORTS.get(key(source));
         if (report == null || System.nanoTime() - report.created() > 300_000_000_000L) {
             REPORTS.remove(key(source));
-            source.sendFailure(Component.literal("No current report, or it expired. Run /decstages diagnose for help.")); return 0;
+            source.sendFailure(Component.literal("No current report, or it expired. Run /decstages diagnose for help."));
+            return 0;
         }
         int pages = Math.max(1, (report.lines().size() + PAGE_SIZE - 1) / PAGE_SIZE);
-        if (page > pages) { source.sendFailure(Component.literal("Page out of range: 1-" + pages)); return 0; }
+        if (page > pages) {
+            source.sendFailure(Component.literal("Page out of range: 1-" + pages));
+            return 0;
+        }
         source.sendSuccess(() -> Component.literal(report.title() + " | Page " + page + "/" + pages).withStyle(ChatFormatting.GOLD), false);
         int first = (page - 1) * PAGE_SIZE;
         for (int i = first; i < Math.min(first + PAGE_SIZE, report.lines().size()); i++) {

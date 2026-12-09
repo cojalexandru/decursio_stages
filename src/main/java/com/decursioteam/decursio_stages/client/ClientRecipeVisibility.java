@@ -17,8 +17,19 @@ public final class ClientRecipeVisibility {
     public static long catalogRevision() { return catalogRevision; }
     public static Set<Identifier> blocked() { return blocked; }
     public static long revision() { return revision; }
-    public static void apply(Set<Identifier> ids, Set<Integer> displayIds) { blocked = Set.copyOf(ids); displays = Set.copyOf(displayIds); revision++; }
-    @SubscribeEvent public static void recipes(RecipesReceivedEvent event) { revision++; catalogRevision++; }
-    @SubscribeEvent public static void logout(ClientPlayerNetworkEvent.LoggingOut event) { apply(Set.of(), Set.of()); }
+    public static void apply(Set<Identifier> ids, Set<Integer> displayIds) {
+        blocked = Set.copyOf(ids);
+        displays = Set.copyOf(displayIds);
+        revision++;
+    }
+
+    @SubscribeEvent
+    public static void recipes(RecipesReceivedEvent event) {
+        revision++;
+        catalogRevision++;
+    }
+
+    @SubscribeEvent
+    public static void logout(ClientPlayerNetworkEvent.LoggingOut event) { apply(Set.of(), Set.of()); }
     private ClientRecipeVisibility() {}
 }

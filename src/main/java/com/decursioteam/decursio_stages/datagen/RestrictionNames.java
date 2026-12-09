@@ -4,7 +4,6 @@ import com.google.gson.JsonObject;
 
 import java.util.Locale;
 
-/** Shared identity rules for the loader and file editor, preserving legacy first-dot filenames. */
 public final class RestrictionNames {
     private RestrictionNames() {}
 

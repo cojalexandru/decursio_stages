@@ -10,7 +10,6 @@ import org.spongepowered.asm.mixin.injection.*;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import java.util.List;
 
-/** Re-run the current search so cached open layouts cannot retain a newly hidden recipe. */
 @Pseudo
 @Mixin(targets = "mezz.jei.gui.recipes.RecipesGui", remap = false)
 public abstract class JeiRecipeScreenMixin implements RecipeScreenRefresh {
@@ -18,13 +17,18 @@ public abstract class JeiRecipeScreenMixin implements RecipeScreenRefresh {
     @Unique private List<IRecipeType<?>> decstages$types = List.of();
     @Inject(method = "show(Ljava/util/List;)V", at = @At("HEAD"))
     private void decstages$focus(List<IFocus<?>> focuses, CallbackInfo ci) {
-        decstages$focus = List.copyOf(focuses); decstages$types = List.of();
+        decstages$focus = List.copyOf(focuses);
+        decstages$types = List.of();
     }
+
     @Inject(method = "showTypes", at = @At("HEAD"))
     private void decstages$types(List<IRecipeType<?>> types, CallbackInfo ci) {
-        decstages$types = List.copyOf(types); decstages$focus = List.of();
+        decstages$types = List.copyOf(types);
+        decstages$focus = List.of();
     }
-    @Override public void decstages$refreshRecipes() {
+
+    @Override
+    public void decstages$refreshRecipes() {
         IRecipesGui gui = (IRecipesGui) this;
         Minecraft.getInstance().setScreen(gui.getParentScreen().orElse(null));
         if (decstages$types.isEmpty()) gui.show(decstages$focus);

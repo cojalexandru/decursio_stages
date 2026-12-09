@@ -13,6 +13,9 @@ import net.minecraft.world.level.block.entity.*;
 import net.neoforged.neoforge.common.util.FakePlayer;
 
 import java.util.*;
+import com.decursioteam.decursio_stages.recipes.RecipeRestrictionIndex;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.ResourceKey;
 
 /** Read-only machine snapshots; recipe permission is separate from fuel/redstone/output capacity. */
 public final class ProcessorInspector {
@@ -43,21 +46,27 @@ public final class ProcessorInspector {
         Set<Identifier> ids = new LinkedHashSet<>();
         if (requested != null) ids.add(requested);
         else candidates.forEach(recipe -> ids.add(recipe.id().identifier()));
-        var context = com.decursioteam.decursio_stages.recipes.RecipeRestrictionIndex.displayContext(level.getServer());
+        var context = RecipeRestrictionIndex.displayContext(level.getServer());
         for (var id : ids) {
-            var recipe = level.getServer().getRecipeManager().byKey(net.minecraft.resources.ResourceKey.create(net.minecraft.core.registries.Registries.RECIPE, id));
-            if (recipe.isEmpty()) { lines.add("ERROR unknown recipe: " + id); continue; }
+            var recipe = level.getServer().getRecipeManager().byKey(ResourceKey.create(Registries.RECIPE, id));
+            if (recipe.isEmpty()) {
+                lines.add("ERROR unknown recipe: " + id);
+                continue;
+            }
             boolean compatible = recipe.get().value().getType() == type(entity);
             lines.add("Recipe: " + id + " | compatible type=" + compatible + " | matches inputs="
                     + candidates.stream().anyMatch(candidate -> candidate.id().identifier().equals(id)));
-            if (!compatible) { lines.add("Not executed by this processor type."); continue; }
+            if (!compatible) {
+                lines.add("Not executed by this processor type.");
+                continue;
+            }
             boolean blocked = false;
             var holder = recipe.get();
             for (var entry : RestrictionsData.getRegistry().getRestrictions().entrySet()) {
                 var rule = entry.getValue();
                 var data = rule.getData();
-                boolean selector = com.decursioteam.decursio_stages.recipes.RecipeRestrictionIndex.matchesAny(data.getRecipeList(), id, holder, context);
-                boolean exception = com.decursioteam.decursio_stages.recipes.RecipeRestrictionIndex.matchesAny(data.getRecipeExceptionList(), id, holder, context);
+                boolean selector = RecipeRestrictionIndex.matchesAny(data.getRecipeList(), id, holder, context);
+                boolean exception = RecipeRestrictionIndex.matchesAny(data.getRecipeExceptionList(), id, holder, context);
                 if (!selector && !exception) continue;
                 boolean fake = outputOnly ? collector instanceof FakePlayer : access.fake();
                 boolean applies = !fake || rule.getSettingsCodec().getApplyToFakePlayers();

@@ -12,6 +12,7 @@ import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.core.HolderLookup;
 
 import static com.decursioteam.decursio_stages.utils.StageUtil.addStage;
 import static com.decursioteam.decursio_stages.utils.StageUtil.removeStage;
@@ -29,7 +30,7 @@ public class DecursioStageReward extends Reward {
         return DecursioQuestIntegration.DECURSIO_STAGE_REWARD;
     }
 
-    public void writeData(Json5Object nbt, net.minecraft.core.HolderLookup.Provider registries) {
+    public void writeData(Json5Object nbt, HolderLookup.Provider registries) {
         super.writeData(nbt, registries);
         nbt.addProperty("stage", this.stage);
         if (this.remove) {
@@ -38,7 +39,7 @@ public class DecursioStageReward extends Reward {
 
     }
 
-    public void readData(Json5Object nbt, net.minecraft.core.HolderLookup.Provider registries) {
+    public void readData(Json5Object nbt, HolderLookup.Provider registries) {
         super.readData(nbt, registries);
         this.stage = Json5Util.getString(nbt, "stage").orElse("");
         this.remove = Json5Util.getBoolean(nbt, "remove").orElse(false);

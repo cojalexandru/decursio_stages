@@ -41,6 +41,12 @@ import org.jspecify.annotations.Nullable;
 import org.lwjgl.glfw.GLFW;
 
 import java.util.*;
+import java.util.function.Consumer;
+import java.util.function.Supplier;
+import net.minecraft.client.input.InputWithModifiers;
+import net.minecraft.client.input.KeyEvent;
+import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.core.HolderSet;
 
 import static com.decursioteam.decursio_stages.client.screens.RestrictionEditorTheme.*;
 
@@ -54,12 +60,14 @@ import static com.decursioteam.decursio_stages.client.screens.RestrictionEditorT
  */
 
 public class RestrictEditorScreen extends AbstractContainerScreen<RestrictionEditorMenu> {
-    private static final int W = 420, H = 250;
-    private static final int LIST_ROW = 12, LIST_ROWS = 14;
-    private static final int GRID_COLS = 9, GRID_ROWS = 3, CELL = 18;
+    private static final int W= 420;
+    private static final int H = 250;
+    private static final int LIST_ROW= 12;
+    private static final int LIST_ROWS = 14;
+    private static final int GRID_COLS= 9;
+    private static final int GRID_ROWS = 3;
+    private static final int CELL = 18;
     private static final int MAX_PACKET = 32000;
-
-
 
     private record Setting(String key, boolean def) {}
     private static final List<Setting> SETTINGS = List.of(
@@ -76,12 +84,12 @@ public class RestrictEditorScreen extends AbstractContainerScreen<RestrictionEdi
     private static final String DEFAULT_TITLE = "Locked Item";
     private static final int DEFAULT_DELAY = 60;
 
-    // ---- data ----
     private Map<String, JsonObject> restrictions;
     private final List<String> filtered = new ArrayList<>();
     @Nullable private String pendingSelect;
     @Nullable private String selected;          // name as loaded from the server; null = new restriction
-    private JsonObject working = new JsonObject(); // keeps fields this editor doesn't touch (mobList, dimensionList...)
+    private JsonObject working = new JsonObject();
+    // keeps fields this editor doesn't touch (mobList, dimensionList...)
     private final List<Entry> restricted = new ArrayList<>();
     private final List<Entry> exceptions = new ArrayList<>();
     private final boolean[] settingValues = new boolean[SETTINGS.size()];
@@ -91,7 +99,10 @@ public class RestrictEditorScreen extends AbstractContainerScreen<RestrictionEdi
     private final DraftHistory history = new DraftHistory();
     private JsonObject savedDraft;
     private final List<EditorValidation> validation = new ArrayList<>();
-    private Button duplicateButton, undoButton, redoButton, addButton;
+    private Button duplicateButton;
+    private Button undoButton;
+    private Button redoButton;
+    private Button addButton;
     private List<String> structureIds = List.of();
 
     List<String> structureIds() { return structureIds; }
@@ -103,12 +114,20 @@ public class RestrictEditorScreen extends AbstractContainerScreen<RestrictionEdi
     private boolean awaitingServer;
     private boolean initialized;
 
-    // ---- ui ----
     private int left, top;
     private int listScroll, gridScroll;
-    private EditBox searchBox, nameBox, stageBox, titleBox, delayBox, addBox;
+    private EditBox searchBox;
+    private EditBox nameBox;
+    private EditBox stageBox;
+    private EditBox titleBox;
+    private EditBox delayBox;
+    private EditBox addBox;
     private final List<SettingToggle> toggles = new ArrayList<>();
-    private Button tooltipButton, tabRestricted, tabExceptions, saveButton, deleteButton;
+    private Button tooltipButton;
+    private Button tabRestricted;
+    private Button tabExceptions;
+    private Button saveButton;
+    private Button deleteButton;
     @Nullable private String pendingConfirm;
     @Nullable private Component status;
     private int statusColor = C_MUTED;
@@ -123,10 +142,6 @@ public class RestrictEditorScreen extends AbstractContainerScreen<RestrictionEdi
         if (message.getStatus() != null) setStatus(message.getStatus(), message.isError() ? C_ERR : C_OK);
         for (int i = 0; i < SETTINGS.size(); i++) settingValues[i] = SETTINGS.get(i).def();
     }
-
-    // =====================================================================================
-    // Layout
-    // =====================================================================================
 
     @Override
     protected void init() {
@@ -145,12 +160,15 @@ public class RestrictEditorScreen extends AbstractContainerScreen<RestrictionEdi
         String delay = delayBox != null ? delayBox.getValue() : String.valueOf(DEFAULT_DELAY);
         String add = addBox != null ? addBox.getValue() : "";
 
-        // Left column: search + list + new
         searchBox = addRenderableWidget(new EditBox(font, left + 6, top + 18, 110, 13, Component.translatable("decursio_stages.gui.editor.search")));
         searchBox.setHint(Component.translatable("decursio_stages.gui.editor.search").withStyle(ChatFormatting.DARK_GRAY));
         searchBox.setTooltip(Tooltip.create(Component.translatable("decursio_stages.gui.editor.search.tooltip")));
         searchBox.setValue(search);
-        searchBox.setResponder(s -> { listScroll = 0; refilter(); });
+        searchBox.setResponder(s -> {
+            listScroll = 0;
+            refilter();
+        }
+        );
 
         addRenderableWidget(Button.builder(Component.translatable("decursio_stages.gui.editor.new"), b -> requestNew())
                 .bounds(left + 6, top + 228, 110, 16)
@@ -163,7 +181,6 @@ public class RestrictEditorScreen extends AbstractContainerScreen<RestrictionEdi
         redoButton = addRenderableWidget(Button.builder(Component.translatable("decursio_stages.gui.editor.redo"), b -> undo(true))
                 .bounds(left + 82, top + 208, 34, 16).tooltip(Tooltip.create(Component.translatable("decursio_stages.gui.editor.redo.tooltip"))).build());
 
-        // Centre column: fields
         int cx = left + 122;
         nameBox = addRenderableWidget(field(cx + 34, top + 18, 136, name, 64, "name"));
         stageBox = addRenderableWidget(field(cx + 34, top + 36, 66, stage, 64, "stage"));
@@ -185,7 +202,6 @@ public class RestrictEditorScreen extends AbstractContainerScreen<RestrictionEdi
         addButton = addRenderableWidget(Button.builder(Component.literal("+"), b -> addFromField())
                 .bounds(cx + 146, top + 149, 24, 14).build());
 
-        // Right column: settings
         int rx = left + 298;
         toggles.clear();
         for (int i = 0; i < SETTINGS.size(); i++) {
@@ -193,7 +209,11 @@ public class RestrictEditorScreen extends AbstractContainerScreen<RestrictionEdi
             String key = SETTINGS.get(i).key();
             SettingToggle toggle = new SettingToggle(rx, top + 30 + i * 18, 116, 16,
                     Component.translatable("decursio_stages.gui.editor.setting." + key), settingValues[i],
-                    v -> { settingValues[index] = v; markDirty(); });
+                    v -> {
+                        settingValues[index] = v;
+                        markDirty();
+                    }
+                    );
             toggle.setTooltip(Tooltip.create(Component.translatable("decursio_stages.gui.editor.setting." + key + ".tooltip")));
             toggles.add(addRenderableWidget(toggle));
         }
@@ -240,10 +260,6 @@ public class RestrictEditorScreen extends AbstractContainerScreen<RestrictionEdi
         box.setResponder(s -> markDirty("field:" + key));
         return box;
     }
-
-    // =====================================================================================
-    // Data <-> UI
-    // =====================================================================================
 
     /** Called when the server answers (after a save/delete, or a new /decstages gui while open). */
     public void applyServerUpdate(OpenRestrictEditorMessage message) {
@@ -373,10 +389,6 @@ public class RestrictEditorScreen extends AbstractContainerScreen<RestrictionEdi
         }
     }
 
-    // =====================================================================================
-    // Actions
-    // =====================================================================================
-
     private void select(String id) {
         if (id.equals(selected)) return;
         if (dirty && !confirm("switch:" + id, Component.translatable("decursio_stages.gui.editor.confirm.discard"))) return;
@@ -463,18 +475,17 @@ public class RestrictEditorScreen extends AbstractContainerScreen<RestrictionEdi
         return true;
     }
 
-
     @Override
     protected void extractLabels(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {}
 
     @Override
-    public boolean mouseReleased(net.minecraft.client.input.MouseButtonEvent event) {
+    public boolean mouseReleased(MouseButtonEvent event) {
         setDragging(false);
         return getFocused() != null && getFocused().mouseReleased(event);
     }
 
     @Override
-    public boolean mouseDragged(net.minecraft.client.input.MouseButtonEvent event, double dx, double dy) {
+    public boolean mouseDragged(MouseButtonEvent event, double dx, double dy) {
         return isDragging() && getFocused() != null && getFocused().mouseDragged(event, dx, dy);
     }
 
@@ -505,14 +516,20 @@ public class RestrictEditorScreen extends AbstractContainerScreen<RestrictionEdi
             entry = Entry.of(kind, id, null);
         } else if (raw.startsWith("#")) {
             Identifier rl = Identifier.tryParse(raw.substring(1));
-            if (rl == null) { setStatus(Component.translatable("decursio_stages.gui.editor.status.bad_id", raw), C_ERR); return; }
+            if (rl == null) {
+                setStatus(Component.translatable("decursio_stages.gui.editor.status.bad_id", raw), C_ERR);
+                return;
+            }
             var tags = BuiltInRegistries.ITEM;
             if (tags != null && tags.get(ItemTags.create(rl)).isEmpty())
                 setStatus(Component.translatable("decursio_stages.gui.editor.status.unknown_tag", rl.toString()), C_WARN);
             entry = Entry.of(Kind.TAG, rl.toString(), null);
         } else if (raw.startsWith("@")) {
             String mod = raw.substring(1).toLowerCase(Locale.ROOT);
-            if (!ModList.get().isLoaded(mod)) { setStatus(Component.translatable("decursio_stages.gui.editor.status.unknown_mod", mod), C_ERR); return; }
+            if (!ModList.get().isLoaded(mod)) {
+                setStatus(Component.translatable("decursio_stages.gui.editor.status.unknown_mod", mod), C_ERR);
+                return;
+            }
             entry = Entry.of(Kind.MOD, mod, null);
         } else {
             Identifier rl = Identifier.tryParse(raw);
@@ -533,7 +550,8 @@ public class RestrictEditorScreen extends AbstractContainerScreen<RestrictionEdi
         }
         target.add(entry);
         int rows = (target.size() + GRID_COLS - 1) / GRID_COLS;
-        gridScroll = Math.max(0, rows - GRID_ROWS); // jump to show the new entry
+        gridScroll = Math.max(0, rows - GRID_ROWS);
+        // jump to show the new entry
         markDirty();
         refreshLabels();
         return true;
@@ -556,12 +574,15 @@ public class RestrictEditorScreen extends AbstractContainerScreen<RestrictionEdi
         JsonObject state = new JsonObject();
         state.add("json", buildJson());
         if (selected != null) state.addProperty("selected", selected);
-        state.addProperty("name", nameBox.getValue()); state.addProperty("stage", stageBox.getValue());
-        state.addProperty("title", titleBox.getValue()); state.addProperty("delay", delayBox.getValue());
+        state.addProperty("name", nameBox.getValue());
+        state.addProperty("stage", stageBox.getValue());
+        state.addProperty("title", titleBox.getValue());
+        state.addProperty("delay", delayBox.getValue());
         JsonArray items = new JsonArray(), excluded = new JsonArray();
         restricted.forEach(entry -> items.add(entry.toObject().deepCopy()));
         exceptions.forEach(entry -> excluded.add(entry.toObject().deepCopy()));
-        state.add("restricted", items); state.add("exceptions", excluded);
+        state.add("restricted", items);
+        state.add("exceptions", excluded);
         return state;
     }
 
@@ -570,9 +591,12 @@ public class RestrictEditorScreen extends AbstractContainerScreen<RestrictionEdi
         try {
             working = state.getAsJsonObject("json").deepCopy();
             selected = state.has("selected") ? state.get("selected").getAsString() : null;
-            nameBox.setValue(state.get("name").getAsString()); stageBox.setValue(state.get("stage").getAsString());
-            titleBox.setValue(state.get("title").getAsString()); delayBox.setValue(state.get("delay").getAsString());
-            restricted.clear(); exceptions.clear();
+            nameBox.setValue(state.get("name").getAsString());
+            stageBox.setValue(state.get("stage").getAsString());
+            titleBox.setValue(state.get("title").getAsString());
+            delayBox.setValue(state.get("delay").getAsString());
+            restricted.clear();
+            exceptions.clear();
             state.getAsJsonArray("restricted").forEach(value -> addIfValid(restricted, Entry.fromObject(value.getAsJsonObject())));
             state.getAsJsonArray("exceptions").forEach(value -> addIfValid(exceptions, Entry.fromObject(value.getAsJsonObject())));
             var settings = obj(working, "Settings");
@@ -581,7 +605,8 @@ public class RestrictEditorScreen extends AbstractContainerScreen<RestrictionEdi
                 toggles.get(i).value = settingValues[i];
             }
             tooltipMode = str(settings, "advancedTooltips", "ALWAYS");
-            dirty = !state.equals(savedDraft); pendingConfirm = null;
+            dirty = !state.equals(savedDraft);
+            pendingConfirm = null;
             gridScroll = Math.min(gridScroll, maxGridScroll());
         } finally { loading = false; }
         refreshLabels();
@@ -596,16 +621,22 @@ public class RestrictEditorScreen extends AbstractContainerScreen<RestrictionEdi
         if (awaitingServer) return;
         String base = nameBox.getValue().trim().toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9_\\-]", "_");
         if (base.isBlank()) base = "restriction";
-        String candidate; int number = 1;
+        String candidate;
+        int number = 1;
         do {
             String suffix = number == 1 ? "_copy" : "_copy" + number;
             candidate = base.substring(0, Math.min(base.length(), 64 - suffix.length())) + suffix;
             number++;
         } while (restrictions.containsKey(candidate));
         loading = true;
-        try { selected = null; working = working.deepCopy(); nameBox.setValue(candidate); }
+        try {
+            selected = null;
+            working = working.deepCopy();
+            nameBox.setValue(candidate);
+        }
         finally { loading = false; }
-        markDirty(); setFocused(nameBox);
+        markDirty();
+        setFocused(nameBox);
         setStatus(Component.translatable("decursio_stages.gui.editor.status.copied"), C_OK);
     }
 
@@ -613,11 +644,12 @@ public class RestrictEditorScreen extends AbstractContainerScreen<RestrictionEdi
         var list = currentList();
         Entry entry = Entry.fromObject(list.get(index).toObject().deepCopy());
         if (entry == null) return;
-        list.add(index + 1, entry); markDirty();
+        list.add(index + 1, entry);
+        markDirty();
         setStatus(Component.translatable("decursio_stages.gui.editor.status.entry_copied"), C_OK);
     }
 
-    private void bindValidation(EditBox box, String key, java.util.function.Supplier<String> check) {
+    private void bindValidation(EditBox box, String key, Supplier<String> check) {
         validation.add(new EditorValidation(box.getX(), box.getY(), box.getWidth(), box.getHeight(), box,
                 Component.translatable("decursio_stages.gui.editor." + key + ".tooltip"),
                 box == addBox ? Component.translatable("decursio_stages.gui.editor.add.hint").withStyle(ChatFormatting.DARK_GRAY) : null, check, false));
@@ -722,28 +754,26 @@ public class RestrictEditorScreen extends AbstractContainerScreen<RestrictionEdi
                 : Component.translatable("decursio_stages.gui.editor.delete"));
     }
 
-    // =====================================================================================
-    // Input
-    // =====================================================================================
-
     @Override
-    public boolean mouseClicked(net.minecraft.client.input.MouseButtonEvent event, boolean doubleClick) {
+    public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
         if (awaitingServer) return true;
         double mx = event.x(), my = event.y();
         int button = event.button();
         // Dispatch only to widgets: vanilla container clicks must never reach the server.
         for (var child : children()) {
-            if (child.mouseClicked(event, doubleClick)) { setFocused(child); setDragging(button == 0); return true; }
+            if (child.mouseClicked(event, doubleClick)) {
+                setFocused(child);
+                setDragging(button == 0);
+                return true;
+            }
         }
 
-        // Restriction list
         int listIndex = listIndexAt(mx, my);
         if (listIndex >= 0) {
             select(filtered.get(listIndex));
             setFocused(null);
             return true;
         }
-        // Left-click removes; right-click duplicates a ghost entry.
         int gridIndex = gridIndexAt(mx, my);
         if (gridIndex >= 0 && gridIndex < currentList().size()) {
             if (button == 1) duplicateEntry(gridIndex);
@@ -751,7 +781,6 @@ public class RestrictEditorScreen extends AbstractContainerScreen<RestrictionEdi
             setFocused(null);
             return true;
         }
-        // Inventory: click adds a ghost copy
         int slot = inventorySlotAt(mx, my);
         if (slot >= 0) {
             ItemStack stack = minecraft.player.getInventory().getNonEquipmentItems().get(slot);
@@ -778,17 +807,30 @@ public class RestrictEditorScreen extends AbstractContainerScreen<RestrictionEdi
     }
 
     @Override
-    public boolean keyPressed(net.minecraft.client.input.KeyEvent event) {
+    public boolean keyPressed(KeyEvent event) {
         if (awaitingServer) return true;
         int key = event.key();
         if (minecraft.hasControlDown() && (key == GLFW.GLFW_KEY_Z || key == GLFW.GLFW_KEY_Y)) {
-            undo(key == GLFW.GLFW_KEY_Y || minecraft.hasShiftDown()); return true;
+            undo(key == GLFW.GLFW_KEY_Y || minecraft.hasShiftDown());
+            return true;
         }
-        if (key == GLFW.GLFW_KEY_D && minecraft.hasControlDown()) { duplicateRestriction(); return true; }
-        if (key == GLFW.GLFW_KEY_S && minecraft.hasControlDown()) { save(); return true; }
-        if ((key == GLFW.GLFW_KEY_ENTER || key == GLFW.GLFW_KEY_KP_ENTER) && getFocused() == addBox) { addFromField(); return true; }
+        if (key == GLFW.GLFW_KEY_D && minecraft.hasControlDown()) {
+            duplicateRestriction();
+            return true;
+        }
+        if (key == GLFW.GLFW_KEY_S && minecraft.hasControlDown()) {
+            save();
+            return true;
+        }
+        if ((key == GLFW.GLFW_KEY_ENTER || key == GLFW.GLFW_KEY_KP_ENTER) && getFocused() == addBox) {
+            addFromField();
+            return true;
+        }
         if (getFocused() != null && getFocused().keyPressed(event)) return true;
-        if (key == GLFW.GLFW_KEY_ESCAPE) { onClose(); return true; }
+        if (key == GLFW.GLFW_KEY_ESCAPE) {
+            onClose();
+            return true;
+        }
         return false;
     }
 
@@ -809,13 +851,8 @@ public class RestrictEditorScreen extends AbstractContainerScreen<RestrictionEdi
         return false;
     }
 
-    // =====================================================================================
-    // Rendering
-    // =====================================================================================
-
     @Override
     public void extractRenderState(GuiGraphicsExtractor g, int mx, int my, float partialTick) {
-        // Panel + sections
         g.fill(left - 1, top - 1, left + W + 1, top + H + 1, C_BORDER);
         g.fill(left, top, left + W, top + H, C_PANEL);
         g.fill(left + 4, top + 15, left + 118, top + H - 4, C_SECTION);
@@ -980,10 +1017,6 @@ public class RestrictEditorScreen extends AbstractContainerScreen<RestrictionEdi
         g.fill(x, ty, x + 2, ty + thumb, C_ACCENT);
     }
 
-    // =====================================================================================
-    // Hit testing
-    // =====================================================================================
-
     private int listIndexAt(double mx, double my) {
         if (!inside(mx, my, left + 6, top + 34, 106, LIST_ROWS * LIST_ROW)) return -1;
         int index = listScroll + (int) ((my - (top + 34)) / LIST_ROW);
@@ -1026,10 +1059,6 @@ public class RestrictEditorScreen extends AbstractContainerScreen<RestrictionEdi
         return Math.max(min, Math.min(max, v));
     }
 
-    // =====================================================================================
-    // JSON helpers
-    // =====================================================================================
-
     private static JsonObject obj(@Nullable JsonObject parent, String key) {
         return parent != null && parent.has(key) && parent.get(key).isJsonObject() ? parent.getAsJsonObject(key) : new JsonObject();
     }
@@ -1049,16 +1078,12 @@ public class RestrictEditorScreen extends AbstractContainerScreen<RestrictionEdi
     private static int tagSize(String id) {
         var tags = BuiltInRegistries.ITEM;
         Identifier rl = Identifier.tryParse(id);
-        return tags == null || rl == null ? 0 : tags.get(ItemTags.create(rl)).map(net.minecraft.core.HolderSet::size).orElse(0);
+        return tags == null || rl == null ? 0 : tags.get(ItemTags.create(rl)).map(HolderSet::size).orElse(0);
     }
 
     private static String modName(String id) {
         return ModList.get().getModContainerById(id).map(c -> c.getModInfo().getDisplayName()).orElse(id);
     }
-
-    // =====================================================================================
-    // Entries
-    // =====================================================================================
 
     private enum Kind { ITEM, TAG, MOD, FLUID, FLUID_TAG, FLUID_MOD }
 
@@ -1106,7 +1131,7 @@ public class RestrictEditorScreen extends AbstractContainerScreen<RestrictionEdi
                     var tags = BuiltInRegistries.ITEM;
                     if (tags != null && rl != null) {
                         TagKey<Item> key = ItemTags.create(rl);
-                        icon = tags.get(key).stream().flatMap(net.minecraft.core.HolderSet::stream).findFirst().map(h -> new ItemStack(h.value())).orElse(ItemStack.EMPTY);
+                        icon = tags.get(key).stream().flatMap(HolderSet::stream).findFirst().map(h -> new ItemStack(h.value())).orElse(ItemStack.EMPTY);
                     }
                     if (icon.isEmpty()) icon = new ItemStack(Items.NAME_TAG);
                 }
@@ -1166,23 +1191,19 @@ public class RestrictEditorScreen extends AbstractContainerScreen<RestrictionEdi
         }
     }
 
-    // =====================================================================================
-    // Widgets
-    // =====================================================================================
-
     /** Compact checkbox-style toggle. */
     static class SettingToggle extends AbstractButton {
         boolean value;
-        private final java.util.function.Consumer<Boolean> onChange;
+        private final Consumer<Boolean> onChange;
 
-        SettingToggle(int x, int y, int w, int h, Component label, boolean value, java.util.function.Consumer<Boolean> onChange) {
+        SettingToggle(int x, int y, int w, int h, Component label, boolean value, Consumer<Boolean> onChange) {
             super(x, y, w, h, label);
             this.value = value;
             this.onChange = onChange;
         }
 
         @Override
-        public void onPress(net.minecraft.client.input.InputWithModifiers input) {
+        public void onPress(InputWithModifiers input) {
             value = !value;
             onChange.accept(value);
         }

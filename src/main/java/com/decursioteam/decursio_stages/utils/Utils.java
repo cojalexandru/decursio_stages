@@ -7,6 +7,7 @@ import net.minecraft.world.Containers;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.event.entity.player.ItemEntityPickupEvent;
+import net.minecraft.util.TriState;
 
 public class Utils {
 
@@ -25,7 +26,7 @@ public class Utils {
 
     public static void dropItemStack(ItemEntityPickupEvent.Pre event, String s, Player player, boolean msg)
     {
-        event.setCanPickup(net.minecraft.util.TriState.FALSE);
+        event.setCanPickup(TriState.FALSE);
         event.getItemEntity().setPickUpDelay(RestrictionsData.getRestrictionData(s).getSettingsCodec().getPickupDelay());
         if(msg) player.sendOverlayMessage(ITEM_PICKUP_ERROR);
     }

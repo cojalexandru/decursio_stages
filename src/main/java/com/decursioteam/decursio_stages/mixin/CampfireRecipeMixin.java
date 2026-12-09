@@ -22,7 +22,8 @@ public abstract class CampfireRecipeMixin {
         CampfireProgress access = (CampfireProgress) entity;
         boolean changed = false;
         for (int i=0;i<entity.getItems().size();i++) {
-            var stack = entity.getItems().get(i); if (stack.isEmpty()) continue;
+            var stack = entity.getItems().get(i);
+            if (stack.isEmpty()) continue;
             var input = new SingleRecipeInput(stack);
             var recipe = ProcessorRecipes.select(entity, RecipeType.CAMPFIRE_COOKING, input, cache.getRecipeFor(input, level));
             if (recipe.isEmpty()) continue;
@@ -42,6 +43,7 @@ public abstract class CampfireRecipeMixin {
         if (changed) entity.setChanged();
         ci.cancel();
     }
+
     @Inject(method = "placeFood", at = @At("RETURN"))
     private void decstages$insert(ServerLevel level, LivingEntity source, ItemStack stack, CallbackInfoReturnable<Boolean> ci) {
         if (ci.getReturnValue() && source instanceof ServerPlayer player) ProcessorRecipes.assign((CampfireBlockEntity) (Object) this, player, false);

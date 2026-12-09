@@ -3,6 +3,7 @@ package com.decursioteam.decursio_stages.network.messages;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.Identifier;
+import java.nio.charset.StandardCharsets;
 
 /**
  * Client -> server. Asks the server to save or delete a restriction file.
@@ -10,7 +11,8 @@ import net.minecraft.resources.Identifier;
  */
 public class EditRestrictionMessage implements CustomPacketPayload {
     public static final Type<EditRestrictionMessage> TYPE = new Type<>(Identifier.fromNamespaceAndPath("decursio_stages", "editrestrictionmessage"));
-    @Override public Type<EditRestrictionMessage> type() { return TYPE; }
+    @Override
+    public Type<EditRestrictionMessage> type() { return TYPE; }
 
     public enum Action { SAVE, DELETE }
 
@@ -50,9 +52,8 @@ public class EditRestrictionMessage implements CustomPacketPayload {
         buf.writeUtf(version, 64);
     }
 
-    /** Rough wire size, so the client can refuse to send something the server would drop. */
     public int estimatedSize() {
-        if (json.getBytes(java.nio.charset.StandardCharsets.UTF_8).length > JsonPayload.MAX_BYTES) return Integer.MAX_VALUE;
+        if (json.getBytes(StandardCharsets.UTF_8).length > JsonPayload.MAX_BYTES) return Integer.MAX_VALUE;
         return JsonPayload.compress(json).length + name.length() * 3 + originalName.length() * 3 + 84;
     }
 

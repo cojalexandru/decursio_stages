@@ -40,16 +40,21 @@ import java.util.Arrays;
 import java.util.HashSet;
 import java.util.Objects;
 import java.util.Set;
+import java.util.function.BiConsumer;
 import java.util.stream.Collectors;
-
+import com.decursioteam.decursio_stages.persistence.RestrictionSaveService;
+import com.google.gson.JsonObject;
+import java.util.function.Supplier;
+import net.minecraft.server.permissions.PermissionCheck;
+import net.neoforged.fml.loading.FMLPaths;
 
 public class DecStagesCommands {
 
     private static final DeferredRegister<ArgumentTypeInfo<?, ?>> COMMAND_ARGUMENT_TYPES = DeferredRegister.create(Registries.COMMAND_ARGUMENT_TYPE, DecursioStages.MOD_ID);
-    private static final java.util.function.Supplier<SingletonArgumentInfo<StageArgumentType>> STAGE_ARGUMENT = COMMAND_ARGUMENT_TYPES.register("stage_argument", () -> ArgumentTypeInfos.registerByClass(StageArgumentType.class, SingletonArgumentInfo.contextFree(StageArgumentType::new)));
-    private static final java.util.function.Supplier<SingletonArgumentInfo<RestrictionArgumentType>> RESTRICTION_ARGUMENT = COMMAND_ARGUMENT_TYPES.register("restriction_argument", () -> ArgumentTypeInfos.registerByClass(RestrictionArgumentType.class, SingletonArgumentInfo.contextFree(RestrictionArgumentType::new)));
+    private static final Supplier<SingletonArgumentInfo<StageArgumentType>> STAGE_ARGUMENT = COMMAND_ARGUMENT_TYPES.register("stage_argument", () -> ArgumentTypeInfos.registerByClass(StageArgumentType.class, SingletonArgumentInfo.contextFree(StageArgumentType::new)));
+    private static final Supplier<SingletonArgumentInfo<RestrictionArgumentType>> RESTRICTION_ARGUMENT = COMMAND_ARGUMENT_TYPES.register("restriction_argument", () -> ArgumentTypeInfos.registerByClass(RestrictionArgumentType.class, SingletonArgumentInfo.contextFree(RestrictionArgumentType::new)));
 
-    private static final java.util.function.Supplier<SingletonArgumentInfo<TooltipArgumentType>> TOOLTIP_ARGUMENT = COMMAND_ARGUMENT_TYPES.register("tooltip_argument", () -> ArgumentTypeInfos.registerByClass(TooltipArgumentType.class, SingletonArgumentInfo.contextFree(TooltipArgumentType::new)));
+    private static final Supplier<SingletonArgumentInfo<TooltipArgumentType>> TOOLTIP_ARGUMENT = COMMAND_ARGUMENT_TYPES.register("tooltip_argument", () -> ArgumentTypeInfos.registerByClass(TooltipArgumentType.class, SingletonArgumentInfo.contextFree(TooltipArgumentType::new)));
 
     public static void init(IEventBus modBus) {
         NeoForge.EVENT_BUS.addListener(DecStagesCommands::registerCommands);
@@ -82,7 +87,7 @@ public class DecStagesCommands {
         event.getDispatcher().register(command);
     }
 
-    private static net.minecraft.server.permissions.PermissionCheck permissionForLevel(int level) {
+    private static PermissionCheck permissionForLevel(int level) {
         return switch (level) {
             case 0 -> Commands.LEVEL_ALL;
             case 1 -> Commands.LEVEL_MODERATORS;
@@ -95,6 +100,7 @@ public class DecStagesCommands {
     private static LiteralArgumentBuilder<CommandSourceStack> createInfoCommand (String key, int permissions, Command<CommandSourceStack> command) {
         return Commands.literal(key).requires(sender -> Commands.hasPermission(permissionForLevel(permissions)).test(sender)).executes(command);
     }
+
     private static LiteralArgumentBuilder<CommandSourceStack> createLinksCommand (String key, int permissions, Command<CommandSourceStack> command) {
         return Commands.literal(key).requires(sender -> Commands.hasPermission(permissionForLevel(permissions)).test(sender)).then(Commands.argument("stage", new StageArgumentType()).executes(command));
     }
@@ -125,7 +131,6 @@ public class DecStagesCommands {
                                                                                                         .then(Commands.argument("destroyableBlocks", BoolArgumentType.bool())
                                                                                                                 .executes(command)))))))))))));
     }
-
 
     private static LiteralArgumentBuilder<CommandSourceStack> createSilentStageCommand (String key, int permissions, Command<CommandSourceStack> command, Command<CommandSourceStack> silent) {
         return Commands.literal(key).requires(sender -> Commands.hasPermission(permissionForLevel(permissions)).test(sender))
@@ -162,39 +167,56 @@ public class DecStagesCommands {
     }
 
     private static int listStages (CommandContext<CommandSourceStack> ctx) {
-        ctx.getSource().sendSuccess(() -> Component.translatable("decursio_stages.commands.liststages", StagesHandler.getStages()), true);
+        ctx.getSource().sendSuccess(() -> Component.translatable("decursio_stages.commands.liststages", StagesHandler.getStages().toString()), true);
         return 0;
     }
 
-
     private static int addStage(CommandContext<CommandSourceStack> ctx, boolean silent) throws CommandSyntaxException {
+        return modifyStage(ctx, silent, true);
+    }
+
+    private static int removeStage(CommandContext<CommandSourceStack> ctx, boolean silent) throws CommandSyntaxException {
+        return modifyStage(ctx, silent, false);
+    }
+
+    private static boolean shouldNotify(CommandContext<CommandSourceStack> ctx, boolean silent) {
+        return !silent || !BoolArgumentType.getBool(ctx, "silent");
+    }
+
+    private static int modifyStage(CommandContext<CommandSourceStack> ctx, boolean silent, boolean add) throws CommandSyntaxException {
         final String stage = StageArgumentType.getStage(ctx, "stage");
+        final String key = add ? "addstage" : "removestage";
+        final String pluralKey = add ? "addstages" : "removestages";
         for (final ServerPlayer player : EntityArgument.getPlayers(ctx, "targets")) {
-            if(stage.contains(",")){
+            if (stage.contains(",")) {
                 Set<String> stages = Arrays.stream(stage.split(",")).collect(Collectors.toSet());
                 for (String s : stages) {
-                    if(!StageUtil.hasStage(player, s)) StageUtil.addStage(player, s);
-                }
-                if (!silent || !BoolArgumentType.getBool(ctx, "silent")) {
-                    ctx.getSource().sendSuccess(() -> Component.translatable("decursio_stages.commands.addstages.success.target", stages), true);
-                    if (player != ctx.getSource().getEntity()) {
-                        ctx.getSource().sendSuccess(() -> Component.translatable("decursio_stages.commands.addstages.success.sender", player.getDisplayName(), stages), true);
+                    if (StageUtil.hasStage(player, s) != add) {
+                        if (add) StageUtil.addStage(player, s);
+                        else StageUtil.removeStage(player, s);
                     }
                 }
-            }
-            else {
-                if(!StageUtil.hasStage(player, stage)) StageUtil.addStage(player, stage);
-                else if (!silent || !BoolArgumentType.getBool(ctx, "silent")) {
-                    ctx.getSource().sendFailure(Component.translatable("decursio_stages.commands.addstage.failure.target", stage));
+                if (shouldNotify(ctx, silent)) {
+                    ctx.getSource().sendSuccess(() -> Component.translatable("decursio_stages.commands." + pluralKey + ".success.target", stages), true);
                     if (player != ctx.getSource().getEntity()) {
-                        ctx.getSource().sendFailure(Component.translatable("decursio_stages.commands.addstage.failure.sender", player.getDisplayName(), stage));
+                        ctx.getSource().sendSuccess(() -> Component.translatable("decursio_stages.commands." + pluralKey + ".success.sender", player.getDisplayName(), stages), true);
+                    }
+                }
+            } else {
+                if (StageUtil.hasStage(player, stage) != add) {
+                    if (add) StageUtil.addStage(player, stage);
+                    else StageUtil.removeStage(player, stage);
+                } else if (shouldNotify(ctx, silent)) {
+                    ctx.getSource().sendFailure(Component.translatable("decursio_stages.commands." + key + ".failure.target", stage));
+                    if (player != ctx.getSource().getEntity()) {
+                        ctx.getSource().sendFailure(Component.translatable("decursio_stages.commands." + key + ".failure.sender", player.getDisplayName(), stage));
                     }
                     return 0;
                 }
-                if (!silent || !BoolArgumentType.getBool(ctx, "silent")) {
-                    ctx.getSource().sendSuccess(() -> Component.translatable("decursio_stages.commands.addstage.success.target", stage), true);
+                if (shouldNotify(ctx, silent)) {
+                    ctx.getSource().sendSuccess(() -> Component.translatable("decursio_stages.commands." + key + ".success.target", stage), true);
                     if (player != ctx.getSource().getEntity()) {
-                        ctx.getSource().sendSuccess(() -> Component.translatable("decursio_stages.commands.addstage.success.sender", player.getDisplayName(), stage), true);
+                        ctx.getSource().sendSuccess(() -> Component.translatable("decursio_stages.commands." + key + ".success.sender", player.getDisplayName(), stage), true);
                     }
                 }
             }
@@ -202,51 +224,20 @@ public class DecStagesCommands {
         return 0;
     }
 
-    private static int removeStage(CommandContext<CommandSourceStack> ctx, boolean silent) throws CommandSyntaxException {
-        final String stage = StageArgumentType.getStage(ctx, "stage");
-        for (final ServerPlayer player : EntityArgument.getPlayers(ctx, "targets")) {
-            if(stage.contains(",")){
-                Set<String> stages = Arrays.stream(stage.split(",")).collect(Collectors.toSet());
-                for (String s : stages) {
-                    if(StageUtil.hasStage(player, s)) StageUtil.removeStage(player, s);
-                }
-                if (!silent || !BoolArgumentType.getBool(ctx, "silent")) {
-                    ctx.getSource().sendSuccess(() -> Component.translatable("decursio_stages.commands.removestages.success.target", stages), true);
-                    if (player != ctx.getSource().getEntity()) {
-                        ctx.getSource().sendSuccess(() -> Component.translatable("decursio_stages.commands.removestages.success.sender", player.getDisplayName(), stages), true);
-                    }
-                }
+    private static int forTargetPlayers(CommandContext<CommandSourceStack> ctx, boolean hasPlayer,
+                                        BiConsumer<CommandContext<CommandSourceStack>, ServerPlayer> action) throws CommandSyntaxException {
+        if (hasPlayer) {
+            for (final ServerPlayer player : EntityArgument.getPlayers(ctx, "targets")) {
+                action.accept(ctx, player);
             }
-            else {
-                if(StageUtil.hasStage(player, stage)) StageUtil.removeStage(player, stage);
-                else if (!silent || !BoolArgumentType.getBool(ctx, "silent")) {
-                    ctx.getSource().sendFailure(Component.translatable("decursio_stages.commands.removestage.failure.target", stage));
-                    if (player != ctx.getSource().getEntity()) {
-                        ctx.getSource().sendFailure(Component.translatable("decursio_stages.commands.removestage.failure.sender", player.getDisplayName(), stage));
-                    }
-                    return 0;
-                }
-                if (!silent || !BoolArgumentType.getBool(ctx, "silent")) {
-                    ctx.getSource().sendSuccess(() -> Component.translatable("decursio_stages.commands.removestage.success.target", stage), true);
-                    if (player != ctx.getSource().getEntity()) {
-                        ctx.getSource().sendSuccess(() -> Component.translatable("decursio_stages.commands.removestage.success.sender", player.getDisplayName(), stage), true);
-                    }
-                }
-            }
+        } else {
+            action.accept(ctx, ctx.getSource().getPlayerOrException());
         }
         return 0;
     }
 
     private static int getPlayerStages(CommandContext<CommandSourceStack> ctx, boolean hasPlayer) throws CommandSyntaxException {
-        if (hasPlayer) {
-            for (final ServerPlayer player : EntityArgument.getPlayers(ctx, "targets")) {
-                getPlayerStages(ctx, player);
-            }
-        }
-        else {
-            getPlayerStages(ctx, ctx.getSource().getPlayerOrException());
-        }
-        return 0;
+        return forTargetPlayers(ctx, hasPlayer, DecStagesCommands::getPlayerStages);
     }
 
     private static void getPlayerStages (CommandContext<CommandSourceStack> ctx, ServerPlayer player) {
@@ -256,12 +247,8 @@ public class DecStagesCommands {
     }
 
     private static int giveStages(CommandContext<CommandSourceStack> ctx, boolean hasPlayer) throws CommandSyntaxException {
-        if (hasPlayer)
-            for (final ServerPlayer player : EntityArgument.getPlayers(ctx, "targets")) giveStages(ctx, player);
-        else giveStages(ctx, ctx.getSource().getPlayerOrException());
-        return 0;
+        return forTargetPlayers(ctx, hasPlayer, DecStagesCommands::giveStages);
     }
-
 
     private static void giveStages(CommandContext<CommandSourceStack> ctx, ServerPlayer player) {
         for(final String knownStage : StageUtil.getStages()) StageUtil.addStage(player, knownStage);
@@ -270,9 +257,7 @@ public class DecStagesCommands {
     }
 
     private static int clearStages(CommandContext<CommandSourceStack> ctx, boolean hasPlayer) throws CommandSyntaxException {
-        if(hasPlayer) for (final ServerPlayer player : EntityArgument.getPlayers(ctx, "targets")) clearStages(ctx, player);
-        else clearStages(ctx, ctx.getSource().getPlayerOrException());
-        return 0;
+        return forTargetPlayers(ctx, hasPlayer, DecStagesCommands::clearStages);
     }
 
     private static void clearStages(CommandContext<CommandSourceStack> ctx, ServerPlayer player) {
@@ -305,8 +290,7 @@ public class DecStagesCommands {
 
         String itemName = ResourceUtil.getRegistryName(heldItem.getItem()).toString();
 
-
-        com.google.gson.JsonObject settings = new com.google.gson.JsonObject();
+        JsonObject settings = new JsonObject();
         settings.addProperty("advancedTooltips", advancedTooltips);
         settings.addProperty("itemsTitle", itemTitle);
         settings.addProperty("itemsPickupDelay", pickupDelay);
@@ -319,8 +303,8 @@ public class DecStagesCommands {
         settings.addProperty("canRightClickBlocks", usableBlocks);
         settings.addProperty("canBreakBlocks", destroyableBlocks);
         try {
-            com.decursioteam.decursio_stages.persistence.RestrictionSaveService.restrict(
-                    net.neoforged.fml.loading.FMLPaths.CONFIGDIR.get().resolve(DecursioStages.MOD_ID).resolve("restrictions"),
+            RestrictionSaveService.restrict(
+                    FMLPaths.CONFIGDIR.get().resolve(DecursioStages.MOD_ID).resolve("restrictions"),
                     stage, settings, heldItem);
         } catch (Exception error) {
             DecursioStages.LOGGER.error("/decstages restrict failed", error);

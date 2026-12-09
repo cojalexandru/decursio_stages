@@ -18,23 +18,36 @@ import org.jetbrains.annotations.NotNull;
 
 import java.util.ArrayList;
 import java.util.List;
+import com.decursioteam.decursio_stages.client.ClientRecipeVisibility;
+import com.decursioteam.decursio_stages.client.RecipeScreenRefresh;
+import com.decursioteam.decursio_stages.client.RecipeViewerUpdates;
+import com.decursioteam.decursio_stages.recipes.RecipeVisibilityIndex;
+import java.util.Collection;
+import java.util.Set;
+import mezz.jei.api.ingredients.IIngredientHelper;
+import mezz.jei.api.recipe.category.IRecipeCategory;
+import mezz.jei.api.runtime.IIngredientManager;
+import net.minecraft.client.Minecraft;
+import net.minecraft.world.item.crafting.RecipeHolder;
+import net.neoforged.neoforge.client.event.ClientTickEvent;
+import net.neoforged.neoforge.common.NeoForge;
 
 import static com.decursioteam.decursio_stages.DecursioStages.MOD_ID;
 
 @JeiPlugin
 public class DecursioStagesJEI implements IModPlugin {
 
-    private record RecipeEntry<T>(mezz.jei.api.recipe.category.IRecipeCategory<T> category, T recipe) {}
-    private com.decursioteam.decursio_stages.recipes.RecipeVisibilityIndex<RecipeEntry<?>> recipeIndex;
+    private record RecipeEntry<T>(IRecipeCategory<T> category, T recipe) {}
+    private RecipeVisibilityIndex<RecipeEntry<?>> recipeIndex;
     private long recipeRevision = -1;
     private long catalogRevision = -1;
     private IJeiRuntime jeiRuntime;
     private boolean changingVisibility;
-    private final com.decursioteam.decursio_stages.client.RecipeViewerUpdates<Object> updates;
+    private final RecipeViewerUpdates<Object> updates;
 
     public DecursioStagesJEI() {
-        net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.client.event.ClientTickEvent.Post event) -> updateRecipes());
-        updates = new com.decursioteam.decursio_stages.client.RecipeViewerUpdates<>(() -> {
+        NeoForge.EVENT_BUS.addListener((ClientTickEvent.Post event) -> updateRecipes());
+        updates = new RecipeViewerUpdates<>(() -> {
             List<Object> catalog = new ArrayList<>(jeiRuntime.getIngredientManager().getAllIngredients(VanillaTypes.ITEM_STACK));
             catalog.addAll(jeiRuntime.getIngredientManager().getAllIngredients(NeoForgeTypes.FLUID_STACK));
             return catalog;
@@ -45,56 +58,67 @@ public class DecursioStagesJEI implements IModPlugin {
 
     @Override
     public void onRuntimeAvailable(@NotNull IJeiRuntime runtime) {
-        if (recipeIndex != null && jeiRuntime == runtime) recipeIndex.update(java.util.Set.of(), ignored -> {}, values -> values.forEach(value -> recipeVisibility(value, false)));
-        recipeIndex = null; recipeRevision = -1;
+        if (recipeIndex != null && jeiRuntime == runtime) recipeIndex.update(Set.of(), ignored -> {}, values -> values.forEach(value -> recipeVisibility(value, false)));
+        recipeIndex = null;
+        recipeRevision = -1;
         if (jeiRuntime == runtime) updates.catalogChanged();
         else {
-            jeiRuntime = runtime; updates.runtimeChanged();
-            runtime.getIngredientManager().registerIngredientListener(new mezz.jei.api.runtime.IIngredientManager.IIngredientListener() {
+            jeiRuntime = runtime;
+            updates.runtimeChanged();
+            runtime.getIngredientManager().registerIngredientListener(new IIngredientManager.IIngredientListener() {
                 private void changed() {
                     if (!changingVisibility && jeiRuntime == runtime) {
                         updates.catalogChanged();
                         catalogRevision = -1;
                     }
                 }
-                @Override public <V> void onIngredientsAdded(mezz.jei.api.ingredients.IIngredientHelper<V> helper, java.util.Collection<ITypedIngredient<V>> values) { changed(); }
-                @Override public <V> void onIngredientsRemoved(mezz.jei.api.ingredients.IIngredientHelper<V> helper, java.util.Collection<ITypedIngredient<V>> values) { changed(); }
-                @Override public <V> void onIngredientsUpdated(mezz.jei.api.ingredients.IIngredientHelper<V> helper, java.util.Collection<ITypedIngredient<V>> values) { changed(); }
+                @Override
+                public <V> void onIngredientsAdded(IIngredientHelper<V> helper, Collection<ITypedIngredient<V>> values) { changed(); }
+                @Override
+                public <V> void onIngredientsRemoved(IIngredientHelper<V> helper, Collection<ITypedIngredient<V>> values) { changed(); }
+                @Override
+                public <V> void onIngredientsUpdated(IIngredientHelper<V> helper, Collection<ITypedIngredient<V>> values) { changed(); }
             });
         }
     }
 
     @Override
-    public void onRuntimeUnavailable() { recipeIndex = null; jeiRuntime = null; updates.runtimeChanged(); }
+    public void onRuntimeUnavailable() {
+        recipeIndex = null;
+        jeiRuntime = null;
+        updates.runtimeChanged();
+    }
 
-    private <T> void collectRecipes(mezz.jei.api.recipe.category.IRecipeCategory<T> category,
-            List<com.decursioteam.decursio_stages.recipes.RecipeVisibilityIndex.Entry<RecipeEntry<?>>> entries) {
+    private <T> void collectRecipes(IRecipeCategory<T> category,
+            List<RecipeVisibilityIndex.Entry<RecipeEntry<?>>> entries) {
         jeiRuntime.getRecipeManager().createRecipeLookup(category.getRecipeType()).get().forEach(recipe -> {
-            var ids = recipe instanceof net.minecraft.world.item.crafting.RecipeHolder<?> holder
-                    ? java.util.Set.of(holder.id().identifier()) : java.util.Set.copyOf(category.getSourceRecipeIds(recipe));
-            if (!ids.isEmpty()) entries.add(new com.decursioteam.decursio_stages.recipes.RecipeVisibilityIndex.Entry<>(new RecipeEntry<>(category, recipe), ids));
+            var ids = recipe instanceof RecipeHolder<?> holder
+                    ? Set.of(holder.id().identifier()) : Set.copyOf(category.getSourceRecipeIds(recipe));
+            if (!ids.isEmpty()) entries.add(new RecipeVisibilityIndex.Entry<>(new RecipeEntry<>(category, recipe), ids));
         });
     }
+
     private <T> void recipeVisibility(RecipeEntry<T> entry, boolean hide) {
         if (hide) jeiRuntime.getRecipeManager().hideRecipes(entry.category.getRecipeType(), List.of(entry.recipe));
         else jeiRuntime.getRecipeManager().unhideRecipes(entry.category.getRecipeType(), List.of(entry.recipe));
     }
+
     private void updateRecipes() {
         if (jeiRuntime == null) return;
-        var stateRevision = com.decursioteam.decursio_stages.client.ClientRecipeVisibility.revision();
-        if (recipeIndex == null || catalogRevision != com.decursioteam.decursio_stages.client.ClientRecipeVisibility.catalogRevision()) {
-            if (recipeIndex != null) recipeIndex.update(java.util.Set.of(), ignored -> {}, values -> values.forEach(value -> recipeVisibility(value, false)));
-            var entries = new ArrayList<com.decursioteam.decursio_stages.recipes.RecipeVisibilityIndex.Entry<RecipeEntry<?>>>();
+        var stateRevision = ClientRecipeVisibility.revision();
+        if (recipeIndex == null || catalogRevision != ClientRecipeVisibility.catalogRevision()) {
+            if (recipeIndex != null) recipeIndex.update(Set.of(), ignored -> {}, values -> values.forEach(value -> recipeVisibility(value, false)));
+            var entries = new ArrayList<RecipeVisibilityIndex.Entry<RecipeEntry<?>>>();
             jeiRuntime.getRecipeManager().createRecipeCategoryLookup().includeHidden().get().forEach(category -> collectRecipes(category, entries));
-            recipeIndex = new com.decursioteam.decursio_stages.recipes.RecipeVisibilityIndex<>(entries);
-            catalogRevision = com.decursioteam.decursio_stages.client.ClientRecipeVisibility.catalogRevision();
+            recipeIndex = new RecipeVisibilityIndex<>(entries);
+            catalogRevision = ClientRecipeVisibility.catalogRevision();
             recipeRevision = -1;
         }
         if (recipeRevision == stateRevision) return;
-        recipeIndex.update(com.decursioteam.decursio_stages.client.ClientRecipeVisibility.blocked(),
+        recipeIndex.update(ClientRecipeVisibility.blocked(),
                 values -> values.forEach(value -> recipeVisibility(value, true)), values -> values.forEach(value -> recipeVisibility(value, false)));
         recipeRevision = stateRevision;
-        if (net.minecraft.client.Minecraft.getInstance().screen instanceof com.decursioteam.decursio_stages.client.RecipeScreenRefresh screen) screen.decstages$refreshRecipes();
+        if (Minecraft.getInstance().screen instanceof RecipeScreenRefresh screen) screen.decstages$refreshRecipes();
     }
 
     private void changeVisibility(List<Object> values, boolean hide) {
@@ -132,14 +156,17 @@ public class DecursioStagesJEI implements IModPlugin {
                     ITypedIngredient<I> ingredient, boolean doStart) {
                 if (!(ingredient.getIngredient() instanceof ItemStack) && !(ingredient.getIngredient() instanceof FluidStack)) return List.of();
                 return List.of(new Target<>() {
-                    @Override public Rect2i getArea() { return screen.dropBounds(); }
-                    @Override public void accept(I value) {
+                    @Override
+                    public Rect2i getArea() { return screen.dropBounds(); }
+                    @Override
+                    public void accept(I value) {
                         if (value instanceof ItemStack stack) screen.acceptItem(stack);
                         else if (value instanceof FluidStack fluid) screen.acceptFluid(fluid.getFluid());
                     }
                 });
             }
-            @Override public void onComplete() {}
+            @Override
+            public void onComplete() {}
         });
     }
 

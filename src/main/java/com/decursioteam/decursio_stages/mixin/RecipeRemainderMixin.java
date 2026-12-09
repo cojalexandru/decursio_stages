@@ -14,6 +14,7 @@ import org.spongepowered.asm.mixin.*;
 import org.spongepowered.asm.mixin.injection.*;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import java.util.Optional;
 
 @Mixin(ResultSlot.class)
 public abstract class RecipeRemainderMixin {
@@ -24,12 +25,14 @@ public abstract class RecipeRemainderMixin {
         var used = ((Slot) (Object) this).container instanceof ResultContainer result ? result.getRecipeUsed() : null;
         if (used != null) decstages$usedRecipe = used;
     }
+
     @Inject(method = "checkTakeAchievements", at = @At("HEAD"))
     private void decstages$beforeAward(ItemStack stack, CallbackInfo ci) {
         // Shift-click awards (and clears) the recipe before onTake is invoked.
         var used = ((Slot) (Object) this).container instanceof ResultContainer result ? result.getRecipeUsed() : null;
         if (used != null) decstages$usedRecipe = used;
     }
+
     @Inject(method = "onTake", at = @At("RETURN"))
     private void decstages$clear(Player player, ItemStack stack, CallbackInfo ci) { decstages$usedRecipe = null; }
     @Inject(method = "getRemainingItems", at = @At("HEAD"), cancellable = true)
@@ -37,7 +40,7 @@ public abstract class RecipeRemainderMixin {
         if (player instanceof ServerPlayer serverPlayer) {
             var preferred = serverPlayer.level().getServer().getRecipeManager().getRecipeFor(RecipeType.CRAFTING, input, level);
             if (decstages$usedRecipe != null && decstages$usedRecipe.value() instanceof CraftingRecipe crafting && crafting.matches(input, level)) {
-                preferred = java.util.Optional.of(new RecipeHolder<>(decstages$usedRecipe.id(), crafting));
+                preferred = Optional.of(new RecipeHolder<>(decstages$usedRecipe.id(), crafting));
             }
             var selected = RecipeStages.select(serverPlayer, input, preferred);
             if (selected.isPresent()) ci.setReturnValue(selected.get().value().getRemainingItems(input));

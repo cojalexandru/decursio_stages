@@ -14,6 +14,7 @@ public abstract class ProcessorDropsMixin {
     private void decstages$pickup(Player player,CallbackInfo ci) {
         if(player instanceof ServerPlayer serverPlayer && !ProcessorRecipes.mayCollect(serverPlayer,((ItemEntity)(Object)this).getPersistentData().getStringOr(ProcessorRecipes.RECEIPTS,""))) ci.cancel();
     }
+
     @Inject(method="tryToMerge(Lnet/minecraft/world/entity/item/ItemEntity;)V",at=@At("HEAD"),cancellable=true)
     private void decstages$merge(ItemEntity other,CallbackInfo ci) {
         String own=((ItemEntity)(Object)this).getPersistentData().getStringOr(ProcessorRecipes.RECEIPTS,"");

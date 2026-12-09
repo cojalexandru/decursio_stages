@@ -11,15 +11,19 @@ import net.neoforged.neoforge.event.level.ChunkEvent;
 import net.neoforged.neoforge.event.level.LevelEvent;
 import java.util.*;
 
-/** Bounded, dimension-local caches. Player identity is deliberately not part of a cache key. */
 @EventBusSubscriber(modid = "decursio_stages")
 public final class OreViewCache {
     public static final class Profile {
         private final Map<BlockState, BlockState> states;
         private final int hash;
-        Profile(Map<BlockState, BlockState> states) { this.states = states; hash = states.hashCode(); }
-        @Override public int hashCode() { return hash; }
-        @Override public boolean equals(Object other) { return other instanceof Profile profile && states.equals(profile.states); }
+        Profile(Map<BlockState, BlockState> states) {
+            this.states = states;
+            hash = states.hashCode();
+        }
+        @Override
+        public int hashCode() { return hash; }
+        @Override
+        public boolean equals(Object other) { return other instanceof Profile profile && states.equals(profile.states); }
     }
     record LightKey(Profile profile, ChunkPos pos) {}
     record PacketKey(Profile profile, ClientboundLevelChunkWithLightPacket packet) {}
@@ -42,7 +46,10 @@ public final class OreViewCache {
         }
         synchronized void invalidate(ChunkPos pos) {
             // The monotonically increasing clock makes max(neighbor versions) change on every edit.
-            if (versions.size() >= 8192) { versions.clear(); clearResults(); }
+            if (versions.size() >= 8192) {
+                versions.clear();
+                clearResults();
+            }
             versions.put(pos, ++clock);
         }
         synchronized OreLighting.BlockLight light(LightKey key, long stamp) {
@@ -51,12 +58,15 @@ public final class OreViewCache {
             return entry != null && entry.stamp == stamp ? entry.value : null;
         }
         synchronized void light(LightKey key, long stamp, OreLighting.BlockLight value) {
-            if (stamp(key.pos) != stamp) return; // Do not retain a result built across a concurrent edit.
+            if (stamp(key.pos) != stamp) return;
+            // Do not retain a result built across a concurrent edit.
             var old = lights.put(key, new Entry<>(stamp, value, value.bytes()));
             if (old != null) lightBytes -= old.bytes;
             lightBytes += value.bytes();
             while (lights.size() > 128 || lightBytes > 8L * 1024 * 1024) {
-                var first = lights.entrySet().iterator(); lightBytes -= first.next().getValue().bytes; first.remove();
+                var first = lights.entrySet().iterator();
+                lightBytes -= first.next().getValue().bytes;
+                first.remove();
             }
         }
         synchronized Packet<?> packet(PacketKey key, long stamp) {
@@ -70,24 +80,34 @@ public final class OreViewCache {
             if (old != null) packetBytes -= old.bytes;
             packetBytes += bytes;
             while (packets.size() > 64 || packetBytes > 8L * 1024 * 1024) {
-                var first = packets.entrySet().iterator(); packetBytes -= first.next().getValue().bytes; first.remove();
+                var first = packets.entrySet().iterator();
+                packetBytes -= first.next().getValue().bytes;
+                first.remove();
             }
         }
-        synchronized void clearResults() { lights.clear(); packets.clear(); lightBytes = 0; packetBytes = 0; }
+        synchronized void clearResults() {
+            lights.clear();
+            packets.clear();
+            lightBytes = 0;
+            packetBytes = 0;
+        }
         synchronized void unloaded(ChunkPos pos) {
             invalidate(pos);
-            // Drop this region's packet/entity data without discarding unrelated players' regions.
             var lightEntries = lights.entrySet().iterator();
             while (lightEntries.hasNext()) {
                 var entry = lightEntries.next();
-                if (near(entry.getKey().pos, pos)) { lightBytes -= entry.getValue().bytes; lightEntries.remove(); }
+                if (near(entry.getKey().pos, pos)) {
+                    lightBytes -= entry.getValue().bytes;
+                    lightEntries.remove();
+                }
             }
             var packetEntries = packets.entrySet().iterator();
             while (packetEntries.hasNext()) {
                 var entry = packetEntries.next();
                 var packet = entry.getKey().packet;
                 if (near(new ChunkPos(packet.getX(), packet.getZ()), pos)) {
-                    packetBytes -= entry.getValue().bytes; packetEntries.remove();
+                    packetBytes -= entry.getValue().bytes;
+                    packetEntries.remove();
                 }
             }
         }
@@ -100,17 +120,23 @@ public final class OreViewCache {
         if (cache != null) cache.invalidate(pos);
     }
     public static synchronized void clear() { LEVELS.clear(); }
-    @SubscribeEvent public static void loaded(ChunkEvent.Load event) {
+    @SubscribeEvent
+    public static void loaded(ChunkEvent.Load event) {
         if (event.getLevel() instanceof ServerLevel level) changed(level, event.getChunk().getPos());
     }
-    @SubscribeEvent public static void unloaded(ChunkEvent.Unload event) {
+
+    @SubscribeEvent
+    public static void unloaded(ChunkEvent.Unload event) {
         if (event.getLevel() instanceof ServerLevel level) {
             var cache = existing(level);
             if (cache != null) cache.unloaded(event.getChunk().getPos());
         }
     }
-    @SubscribeEvent public static void levelUnloaded(LevelEvent.Unload event) {
+
+    @SubscribeEvent
+    public static void levelUnloaded(LevelEvent.Unload event) {
         synchronized (OreViewCache.class) { LEVELS.remove(event.getLevel()); }
     }
+
     private OreViewCache() {}
 }

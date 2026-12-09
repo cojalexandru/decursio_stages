@@ -21,11 +21,15 @@ public final class DecursioStagesKubeJSPlugin implements KubeJSPlugin {
     public static final EventHandler REMOVED = GROUP.server("stageRemoved", () -> StageEventJS.class);
     public static final EventHandler CLEARED = GROUP.server("stagesCleared", () -> StageEventJS.class);
 
-    @Override public void registerEvents(dev.latvian.mods.kubejs.event.EventGroupRegistry registry) { registry.register(GROUP); }
-    @Override public void registerBindings(BindingRegistry event) {
+    @Override
+    public void registerEvents(dev.latvian.mods.kubejs.event.EventGroupRegistry registry) { registry.register(GROUP); }
+    @Override
+    public void registerBindings(BindingRegistry event) {
         if (event.type() == ScriptType.SERVER) event.add("DecursioStages", StageBindings.class);
     }
-    @Override public void init() {
+
+    @Override
+    public void init() {
         NeoForge.EVENT_BUS.addListener(this::adding);
         NeoForge.EVENT_BUS.addListener(this::added);
         NeoForge.EVENT_BUS.addListener(this::removing);
@@ -33,11 +37,17 @@ public final class DecursioStagesKubeJSPlugin implements KubeJSPlugin {
         NeoForge.EVENT_BUS.addListener(this::cleared);
         NeoForge.EVENT_BUS.addListener(this::stopped);
     }
-    @Override public void afterScriptsLoaded(dev.latvian.mods.kubejs.script.ScriptManager manager) {
+
+    @Override
+    public void afterScriptsLoaded(dev.latvian.mods.kubejs.script.ScriptManager manager) {
         if (manager.scriptType != ScriptType.SERVER) return;
         var event = new RestrictionsEventJS();
         boolean[] failed = {false};
-        RESTRICTIONS.exceptionHandler((e, handler, error) -> { failed[0] = true; return error; });
+        RESTRICTIONS.exceptionHandler((e, handler, error) -> {
+            failed[0] = true;
+            return error;
+        }
+        );
         try {
             var result = RESTRICTIONS.post(event);
             if (result.type() == dev.latvian.mods.kubejs.event.EventResult.Type.ERROR) failed[0] = true;
@@ -54,20 +64,25 @@ public final class DecursioStagesKubeJSPlugin implements KubeJSPlugin {
             ScriptType.SERVER.console.error("Keeping previous Decursio Stages script restrictions", error);
         }
     }
+
     private void adding(UpdateStageEvent.Add event) {
         if (event.getEntity() instanceof ServerPlayer player &&
                 ADDING.post(new StageEventJS(player, event.getStageName())).interruptFalse()) event.setCanceled(true);
     }
+
     private void added(UpdateStageEvent.Added event) {
         if (event.getEntity() instanceof ServerPlayer player) ADDED.post(new StageEventJS(player, event.getStageName()));
     }
+
     private void removing(UpdateStageEvent.Remove event) {
         if (event.getEntity() instanceof ServerPlayer player &&
                 REMOVING.post(new StageEventJS(player, event.getStageName())).interruptFalse()) event.setCanceled(true);
     }
+
     private void removed(UpdateStageEvent.Removed event) {
         if (event.getEntity() instanceof ServerPlayer player) REMOVED.post(new StageEventJS(player, event.getStageName()));
     }
+
     private void cleared(UpdateStageEvent.Cleared event) {
         if (event.getEntity() instanceof ServerPlayer player) CLEARED.post(new StageEventJS(player, ""));
     }

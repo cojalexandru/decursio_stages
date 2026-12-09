@@ -22,7 +22,6 @@ import net.neoforged.neoforge.event.server.ServerStoppedEvent;
 
 import java.util.*;
 
-/** Decisions precede initialization; allowed whitelist modifiers run after vanilla finalization. */
 public class MobEvents {
     private final Map<Mob, List<MobRestriction>> pending = Collections.synchronizedMap(new WeakHashMap<>());
 
@@ -50,7 +49,8 @@ public class MobEvents {
                 if (whitelist ? !context : context) {
                     event.setSpawnCancelled(true);
                     event.setCanceled(true);
-                    return; // No other rule can undo a denial, and no denied mob receives modifiers.
+                    return;
+                    // No other rule can undo a denial, and no denied mob receives modifiers.
                 }
                 if (whitelist) modifiers.add(rule);
             }
@@ -65,7 +65,8 @@ public class MobEvents {
             if (player.isSpectator() || !player.isAlive()) continue;
             double current = player.distanceToSqr(mob);
             if (current < distance || current == distance && closest != null && player.getUUID().compareTo(closest.getUUID()) < 0) {
-                closest = player; distance = current;
+                closest = player;
+                distance = current;
             }
         }
         return closest;
@@ -88,7 +89,10 @@ public class MobEvents {
         for (var rule : rules) {
             rule.getHealth().ifPresent(health -> {
                 var attribute = mob.getAttribute(Attributes.MAX_HEALTH);
-                if (attribute != null) { attribute.setBaseValue(health); mob.setHealth(mob.getMaxHealth()); }
+                if (attribute != null) {
+                    attribute.setBaseValue(health);
+                    mob.setHealth(mob.getMaxHealth());
+                }
             });
             rule.getEffects().ifPresent(effects -> effects.forEach(effect -> {
                 if (mob.getRandom().nextInt(100) >= effect.getChance()) return;

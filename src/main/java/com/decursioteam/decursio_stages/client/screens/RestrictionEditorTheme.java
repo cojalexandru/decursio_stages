@@ -1,6 +1,5 @@
 package com.decursioteam.decursio_stages.client.screens;
 
-/** Shared bluish-purple (indigo/violet) palette for the main editor and its advanced forms. */
 final class RestrictionEditorTheme {
     static final int C_PANEL = 0xF01E1B3A,
             C_BORDER = 0xFF6C5CE7,

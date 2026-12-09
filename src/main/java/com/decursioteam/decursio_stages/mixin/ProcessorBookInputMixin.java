@@ -11,7 +11,8 @@ import org.spongepowered.asm.mixin.Mixin;
 public abstract class ProcessorBookInputMixin {
     @WrapMethod(method="handlePlacement")
     private RecipeBookMenu.PostPlaceAction decstages$insert(boolean max,boolean drop,RecipeHolder<?> recipe,ServerLevel level,Inventory inventory,Operation<RecipeBookMenu.PostPlaceAction> original) {
-        var menu=(AbstractContainerMenu)(Object)this; var before=ProcessorRecipes.inputs(menu);
+        var menu=(AbstractContainerMenu)(Object)this;
+        var before=ProcessorRecipes.inputs(menu);
         try { return original.call(max,drop,recipe,level,inventory); }
         finally { if(inventory.player instanceof ServerPlayer player) ProcessorRecipes.inserted(menu,player,before); }
     }

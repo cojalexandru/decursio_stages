@@ -21,6 +21,7 @@ public abstract class FurnaceRecipeMixin {
         @SuppressWarnings("unchecked") var type = (RecipeType<AbstractCookingRecipe>) original.get().value().getType();
         return ProcessorRecipes.select(entity, type, new SingleRecipeInput(entity.getItem(0)), original);
     }
+
     @Inject(method = "setRecipeUsed", at = @At("HEAD"))
     private void decstages$receipt(RecipeHolder<?> recipe, CallbackInfo ci) { ProcessorRecipes.receipt((AbstractFurnaceBlockEntity) (Object) this, recipe); }
 }

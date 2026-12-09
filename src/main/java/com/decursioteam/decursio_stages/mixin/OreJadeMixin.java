@@ -12,7 +12,6 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Pseudo;
 import org.spongepowered.asm.mixin.injection.At;
 
-/** Jade must select server data providers using the block visible to the requesting player. */
 @Pseudo
 @Mixin(targets = "snownee.jade.impl.BlockAccessorImpl$SyncData", remap = false)
 public abstract class OreJadeMixin {

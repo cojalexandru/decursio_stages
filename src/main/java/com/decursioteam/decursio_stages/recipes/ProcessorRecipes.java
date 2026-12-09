@@ -17,10 +17,15 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.level.BlockEvent;
 import net.neoforged.neoforge.event.server.ServerStoppedEvent;
 import java.util.*;
+import net.minecraft.world.Container;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
 
 @EventBusSubscriber(modid = "decursio_stages")
 public final class ProcessorRecipes {
-    public static final String OWNER = "decursio_recipe_owner", INSERTER = "decursio_recipe_inserter", RECEIPTS = "decursio_recipe_receipts";
+    public static final String OWNER= "decursio_recipe_owner";
+    public static final String INSERTER = "decursio_recipe_inserter";
+    public static final String RECEIPTS = "decursio_recipe_receipts";
     public static final ThreadLocal<String> DROPS = new ThreadLocal<>();
     private record Cached(long tick, StagesData stages, String status) {}
     public record Responsibility(UUID id, boolean fake, ServerPlayer online, StagesData stages, String status, long cacheAge) {
@@ -40,7 +45,6 @@ public final class ProcessorRecipes {
         if (!processor(entity)) return;
         setResponsibility(entity, placement, player.getUUID(), player instanceof FakePlayer);
     }
-    /** A null UUID clears only the chosen responsibility; output provenance is preserved. */
     public static void setResponsibility(BlockEntity entity, boolean placement, UUID id, boolean fake) {
         if (!processor(entity)) throw new IllegalArgumentException("Not a supported recipe processor");
         String key = placement ? OWNER : INSERTER;
@@ -54,7 +58,6 @@ public final class ProcessorRecipes {
         }
         entity.setChanged();
     }
-    /** Uses the same bounded offline cache for enforcement and diagnostic snapshots. */
     public static Responsibility responsibility(BlockEntity entity, boolean placement) {
         String key = placement ? OWNER : INSERTER;
         String stored = entity.getPersistentData().getStringOr(key, "");
@@ -89,9 +92,12 @@ public final class ProcessorRecipes {
         }
         return new Responsibility(id, fake, null, cached.stages, cached.status, tick - cached.tick);
     }
-    @SubscribeEvent public static void placed(BlockEvent.EntityPlaceEvent event) {
+
+    @SubscribeEvent
+    public static void placed(BlockEvent.EntityPlaceEvent event) {
         if (event.getEntity() instanceof ServerPlayer player && event.getLevel().getBlockEntity(event.getPos()) != null) assign(event.getLevel().getBlockEntity(event.getPos()), player, true);
     }
+
     public static boolean allowed(BlockEntity entity, Identifier id) {
         if (CommonConfig.processorPolicy.get() == CommonConfig.ProcessorPolicy.OUTPUT_ONLY) return true;
         if (!(entity.getLevel() instanceof ServerLevel serverLevel)) return true;
@@ -107,11 +113,13 @@ public final class ProcessorRecipes {
         }
         return true;
     }
+
     public static <I extends RecipeInput, T extends Recipe<I>> Optional<RecipeHolder<T>> select(BlockEntity entity, RecipeType<T> type, I input, Optional<RecipeHolder<T>> preferred) {
         if (preferred.isPresent() && allowed(entity, preferred.get().id().identifier())) return preferred;
         var level = (ServerLevel) entity.getLevel();
         return level.getServer().getRecipeManager().recipeMap().getRecipesFor(type, input, level).filter(r -> allowed(entity, r.id().identifier())).findFirst();
     }
+
     public static String furnaceReceipts(AbstractFurnaceBlockEntity entity) {
         String known = entity.getPersistentData().getStringOr(RECEIPTS, "");
         if (!known.isEmpty() || entity.getItem(2).isEmpty()) return known;
@@ -123,48 +131,70 @@ public final class ProcessorRecipes {
                     && cooking.assemble(new SingleRecipeInput(ItemStack.EMPTY)).is(entity.getItem(2).getItem())) ids.add(recipe.id().identifier().toString());
         return String.join(",", ids);
     }
+
     public static boolean mayCollect(ServerPlayer player, String receipts) {
         if (CommonConfig.processorPolicy.get() != CommonConfig.ProcessorPolicy.OUTPUT_ONLY || receipts.isEmpty()) return true;
         var blocked = RecipeStages.policy(player);
         return Arrays.stream(receipts.split(",")).map(Identifier::tryParse).filter(Objects::nonNull).noneMatch(blocked::contains);
     }
+
     public static void receipt(AbstractFurnaceBlockEntity entity, RecipeHolder<?> recipe) {
         if (recipe == null) return;
         var input = new SingleRecipeInput(entity.getItem(0));
         int count = recipe.value() instanceof AbstractCookingRecipe cooking ? cooking.assemble(input).getCount() : 1;
         String previous = entity.getItem(2).getCount() <= count ? "" : entity.getPersistentData().getStringOr(RECEIPTS, "");
-        var ids = new LinkedHashSet<>(List.of(previous.split(","))); ids.remove(""); ids.add(recipe.id().identifier().toString());
-        entity.getPersistentData().putString(RECEIPTS, String.join(",", ids)); entity.setChanged();
+        var ids = new LinkedHashSet<>(List.of(previous.split(",")));
+        ids.remove("");
+        ids.add(recipe.id().identifier().toString());
+        entity.getPersistentData().putString(RECEIPTS, String.join(",", ids));
+        entity.setChanged();
     }
+
     public static Map<BlockEntity, List<ItemStack>> inputs(AbstractContainerMenu menu) {
         Map<BlockEntity, List<ItemStack>> result = new HashMap<>();
-        for (var slot : menu.slots) if (slot.container instanceof BlockEntity entity && processor(entity) && entity instanceof net.minecraft.world.Container container)
+        for (var slot : menu.slots) if (slot.container instanceof BlockEntity entity && processor(entity) && entity instanceof Container container)
             result.computeIfAbsent(entity, ignored -> {
                 int size = entity instanceof AbstractFurnaceBlockEntity ? 1 : container.getContainerSize();
-                var list = new ArrayList<ItemStack>(); for (int i=0;i<size;i++) list.add(container.getItem(i).copy()); return list;
+                var list = new ArrayList<ItemStack>();
+                for (int i=0;i<size;i++) list.add(container.getItem(i).copy());
+                return list;
             });
         return result;
     }
+
     public static void inserted(AbstractContainerMenu menu, ServerPlayer player, Map<BlockEntity, List<ItemStack>> before) {
         for (var entry : before.entrySet()) {
-            var container = (net.minecraft.world.Container) entry.getKey();
+            var container = (Container) entry.getKey();
             for (int i=0;i<entry.getValue().size();i++) {
                 ItemStack old = entry.getValue().get(i), now = container.getItem(i);
-                if (!now.isEmpty() && (!ItemStack.isSameItemSameComponents(old, now) || now.getCount() > old.getCount())) { assign(entry.getKey(), player, false); break; }
+                if (!now.isEmpty() && (!ItemStack.isSameItemSameComponents(old, now) || now.getCount() > old.getCount())) {
+                    assign(entry.getKey(), player, false);
+                    break;
+                }
             }
         }
     }
-    /** Restore an outer context as well as cleaning up after a failed/nested drop operation. */
     public static void withDrops(String recipe, Runnable work) {
         String previous = DROPS.get();
         DROPS.set(recipe);
         try { work.run(); }
-        finally { if (previous == null) DROPS.remove(); else DROPS.set(previous); }
+        finally {
+            if (previous == null) DROPS.remove();
+            else DROPS.set(previous);
+        }
     }
-    @SubscribeEvent public static void drops(net.neoforged.neoforge.event.entity.EntityJoinLevelEvent event) {
-        if (event.getEntity() instanceof net.minecraft.world.entity.item.ItemEntity item && DROPS.get() != null)
+
+    @SubscribeEvent
+    public static void drops(EntityJoinLevelEvent event) {
+        if (event.getEntity() instanceof ItemEntity item && DROPS.get() != null)
             item.getPersistentData().putString(RECEIPTS, DROPS.get());
     }
-    @SubscribeEvent public static void stopped(ServerStoppedEvent event) { OFFLINE.clear(); DROPS.remove(); }
+
+    @SubscribeEvent
+    public static void stopped(ServerStoppedEvent event) {
+        OFFLINE.clear();
+        DROPS.remove();
+    }
+
     private ProcessorRecipes() {}
 }

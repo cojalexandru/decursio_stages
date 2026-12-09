@@ -4,7 +4,6 @@ import net.minecraft.resources.Identifier;
 import java.util.*;
 import java.util.function.Consumer;
 
-/** Tracks only this mod's visibility changes; ingredients are never modified. */
 public final class RecipeVisibilityIndex<T> {
     public record Entry<T>(T value, Set<Identifier> sources) {
         public Entry { sources = Set.copyOf(sources); }
@@ -15,6 +14,7 @@ public final class RecipeVisibilityIndex<T> {
     public static boolean hidden(Collection<Identifier> sources, Set<Identifier> blocked) {
         return !sources.isEmpty() && blocked.containsAll(sources);
     }
+
     public void update(Set<Identifier> blocked, Consumer<List<T>> hide, Consumer<List<T>> show) {
         Set<T> next = new HashSet<>();
         for (var entry : entries) if (hidden(entry.sources, blocked)) next.add(entry.value);
@@ -22,6 +22,7 @@ public final class RecipeVisibilityIndex<T> {
         List<T> added = next.stream().filter(value -> !hidden.contains(value)).toList();
         if (!removed.isEmpty()) show.accept(removed);
         if (!added.isEmpty()) hide.accept(added);
-        hidden.clear(); hidden.addAll(next);
+        hidden.clear();
+        hidden.addAll(next);
     }
 }

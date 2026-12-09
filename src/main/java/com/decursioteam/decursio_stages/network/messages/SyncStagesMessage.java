@@ -14,7 +14,8 @@ import java.util.Collection;
 
 public class SyncStagesMessage implements CustomPacketPayload {
     public static final Type<SyncStagesMessage> TYPE = new Type<>(Identifier.fromNamespaceAndPath("decursio_stages", "syncstagesmessage"));
-    @Override public Type<SyncStagesMessage> type() { return TYPE; }
+    @Override
+    public Type<SyncStagesMessage> type() { return TYPE; }
 
     private final String[] stages;
 

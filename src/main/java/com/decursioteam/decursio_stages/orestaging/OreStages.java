@@ -22,8 +22,10 @@ import net.neoforged.neoforge.event.server.ServerStoppedEvent;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 
 import java.util.*;
+import com.decursioteam.decursio_stages.restrictions.BlockReplacement;
+import net.minecraft.network.protocol.game.ClientboundLightUpdatePacket;
+import net.minecraft.world.level.ChunkPos;
 
-/** Server-owned views. Rules never modify saved blocks or another player's packet. */
 public final class OreStages {
     private record Rule(String stage, boolean fakePlayers, Map<BlockState, BlockState> states) {}
     private static List<Rule> rules = List.of();
@@ -32,9 +34,9 @@ public final class OreStages {
 
     public static final class View {
         final ServerLevel level;
-        final Set<net.minecraft.world.level.ChunkPos> chunks = new HashSet<>();
+        final Set<ChunkPos> chunks = new HashSet<>();
         final Set<BlockState> refreshStates = new HashSet<>();
-        final Deque<net.minecraft.world.level.ChunkPos> pending = new ArrayDeque<>();
+        final Deque<ChunkPos> pending = new ArrayDeque<>();
         List<Rule> active = List.of();
         Map<BlockState, BlockState> states = Map.of();
         OreViewCache.Profile profile = new OreViewCache.Profile(Map.of());
@@ -43,7 +45,6 @@ public final class OreStages {
         public boolean empty() { return states.isEmpty(); }
     }
 
-    /** Source emission is allowed: every lit/unlit state maps to the same replacement. */
     public static boolean supportedSource(BlockState state) {
         return !state.hasBlockEntity() && state.getFluidState().isEmpty() && !state.isAir()
                 && state.isCollisionShapeFullBlock(EmptyBlockGetter.INSTANCE, BlockPos.ZERO)
@@ -54,7 +55,7 @@ public final class OreStages {
         return supportedSource(state) && state.getLightEmission() == 0;
     }
 
-    public static void validate(com.decursioteam.decursio_stages.restrictions.BlockReplacement rule) {
+    public static void validate(BlockReplacement rule) {
         if (!BuiltInRegistries.BLOCK.containsKey(rule.replacement())
                 || !supported(BuiltInRegistries.BLOCK.getValue(rule.replacement()).defaultBlockState()))
             throw new IllegalArgumentException("Replacement must be a known opaque, unlit full cube without fluid or block entity: " + rule.replacement());
@@ -149,12 +150,19 @@ public final class OreStages {
                         SectionPos.of(pos.x(), chunk.getSectionYFromSectionIndex(i), pos.z()), changes, section));
             }
             // Refresh lighting even in chunks with no replaced blocks: neighboring ore can illuminate them.
-            player.connection.send(new net.minecraft.network.protocol.game.ClientboundLightUpdatePacket(
+            player.connection.send(new ClientboundLightUpdatePacket(
                     pos, player.level().getChunkSource().getLightEngine(), null, null));
         }
         if (view.pending.isEmpty()) view.refreshStates.clear();
     }
 
-    @SubscribeEvent public void logout(PlayerEvent.PlayerLoggedOutEvent event) { VIEWS.remove(event.getEntity().getUUID()); }
-    @SubscribeEvent public void stopped(ServerStoppedEvent event) { VIEWS.clear(); OreViewCache.clear(); rules = List.of(); revision = -1; }
+    @SubscribeEvent
+    public void logout(PlayerEvent.PlayerLoggedOutEvent event) { VIEWS.remove(event.getEntity().getUUID()); }
+    @SubscribeEvent
+    public void stopped(ServerStoppedEvent event) {
+        VIEWS.clear();
+        OreViewCache.clear();
+        rules = List.of();
+        revision = -1;
+    }
 }

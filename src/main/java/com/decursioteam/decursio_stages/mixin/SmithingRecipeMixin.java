@@ -18,6 +18,7 @@ public abstract class SmithingRecipeMixin implements WorkstationRefresh {
     private void decstages$owner(int id, Inventory inventory, ContainerLevelAccess access, Level level, CallbackInfo ci) {
         if (inventory.player instanceof ServerPlayer player) decstages$player = player;
     }
+
     @Inject(method = "createResult", at = @At("HEAD"), cancellable = true)
     private void decstages$result(CallbackInfo ci) {
         if (decstages$player == null) return;
@@ -31,5 +32,7 @@ public abstract class SmithingRecipeMixin implements WorkstationRefresh {
         result.setItem(0, recipe.map(r -> r.value().assemble(input)).orElse(ItemStack.EMPTY));
         ci.cancel();
     }
-    @Override public void decstages$refresh() { ((SmithingMenu) (Object) this).createResult(); }
+
+    @Override
+    public void decstages$refresh() { ((SmithingMenu) (Object) this).createResult(); }
 }

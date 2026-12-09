@@ -25,18 +25,33 @@ import java.util.ArrayList;
 import java.util.Deque;
 import java.util.List;
 import java.util.function.Consumer;
+import com.decursioteam.decursio_stages.orestaging.OreStages;
+import com.decursioteam.decursio_stages.restrictions.BlockReplacement;
+import com.decursioteam.decursio_stages.restrictions.RecipeSelector;
+import java.util.Collections;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.Locale;
+import java.util.Map;
+import java.util.function.Supplier;
+import net.minecraft.ChatFormatting;
+import net.minecraft.client.input.KeyEvent;
+import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.Identifier;
+import net.neoforged.fml.ModList;
 
 import static com.decursioteam.decursio_stages.client.screens.RestrictionForm.*;
 import static com.decursioteam.decursio_stages.client.screens.RestrictionEditorTheme.*;
 
-/** Form drafts stay local until Apply; the parent screen owns the server save. */
 public final class AdvancedRestrictionScreen extends Screen {
     private static final List<Codec<?>> CODECS = List.of(
-            com.decursioteam.decursio_stages.restrictions.RecipeSelector.CODEC.listOf(),
-            com.decursioteam.decursio_stages.restrictions.RecipeSelector.CODEC.listOf(),
+            RecipeSelector.CODEC.listOf(),
+            RecipeSelector.CODEC.listOf(),
             StructureRestriction.codec().listOf(),
             DimensionRestriction.codec().listOf(), MobRestriction.codec().listOf(), Codec.STRING.listOf(),
-            com.decursioteam.decursio_stages.restrictions.BlockReplacement.CODEC.listOf());
+            BlockReplacement.CODEC.listOf());
     private static final class View {
         final Field field;
         final JsonElement value;
@@ -59,13 +74,15 @@ public final class AdvancedRestrictionScreen extends Screen {
     private final JsonObject original;
     private final DraftHistory history = new DraftHistory();
     private final List<EditorValidation> validation = new ArrayList<>();
-    private final java.util.Map<String, EditBox> editFields = new java.util.HashMap<>();
-    private Button undoButton, redoButton, applyButton;
+    private final Map<String, EditBox> editFields = new HashMap<>();
+    private Button undoButton;
+    private Button redoButton;
+    private Button applyButton;
     private String firstError;
     private final Deque<View> views = new ArrayDeque<>();
     private final List<Label> labels = new ArrayList<>();
     private final List<SearchableIdBox> idBoxes = new ArrayList<>();
-    private final java.util.Map<String, List<SearchableIdBox.Option>> idOptions = new java.util.HashMap<>();
+    private final Map<String, List<SearchableIdBox.Option>> idOptions = new HashMap<>();
     private int selected;
     private int left;
     private int panelWidth;
@@ -75,7 +92,9 @@ public final class AdvancedRestrictionScreen extends Screen {
     private String status = "";
     private boolean confirmDiscard;
     private static final int SIDEBAR_ROW = 20;
-    private int sidebarWidth, sidebarScroll, sidebarRows;
+    private int sidebarWidth;
+    private int sidebarScroll;
+    private int sidebarRows;
     private EditBox entrySearch;
     private String search = "";
     private final List<Integer> sidebarEntries = new ArrayList<>();
@@ -106,7 +125,10 @@ public final class AdvancedRestrictionScreen extends Screen {
     public RestrictEditorScreen parent() { return parent; }
 
     private void selectSection(int index) {
-        if (selected != index) { search = ""; sidebarScroll = 0; }
+        if (selected != index) {
+            search = "";
+            sidebarScroll = 0;
+        }
         selected = index;
         views.clear();
         Field section = SECTIONS.get(index);
@@ -137,7 +159,11 @@ public final class AdvancedRestrictionScreen extends Screen {
         initSidebar();
         View view = views.peek();
         int toolbarY = top + 58;
-        button("Back", left, toolbarY, 60, () -> { views.pop(); navigate(); }).active = views.size() > 1;
+        button("Back", left, toolbarY, 60, () -> {
+            views.pop();
+            navigate();
+        }
+        ).active = views.size() > 1;
         boolean list = view.value.isJsonArray();
         boolean entry = !list && view.path.getLast() instanceof Integer;
         int toolsWidth = list ? 88 : entry ? 132 : 0;
@@ -157,8 +183,16 @@ public final class AdvancedRestrictionScreen extends Screen {
             else fieldRow(view, view.field.children().get(i), y);
         }
         if (count == 0) label("No entries. Click + Add to create one.", left, top + 90, panelWidth);
-        button("<", left, top + panelHeight - 80, 30, () -> { view.page--; navigate(); }).active = view.page > 0;
-        button(">", left + panelWidth - 30, top + panelHeight - 80, 30, () -> { view.page++; navigate(); }).active = view.page + 1 < pages;
+        button("<", left, top + panelHeight - 80, 30, () -> {
+            view.page--;
+            navigate();
+        }
+        ).active = view.page > 0;
+        button(">", left + panelWidth - 30, top + panelHeight - 80, 30, () -> {
+            view.page++;
+            navigate();
+        }
+        ).active = view.page + 1 < pages;
         label("Page " + (view.page + 1) + " / " + pages, left + 40, top + panelHeight - 74, panelWidth - 80);
         button("Cancel", 12, top + panelHeight - 26, 80, this::cancel);
         undoButton = button("Undo", 100, top + panelHeight - 26, 56, () -> undo(false));
@@ -179,11 +213,12 @@ public final class AdvancedRestrictionScreen extends Screen {
             sidebarScroll = 0;
             filterEntries();
         });
-        entrySearch.setHint(Component.literal("Search entries...").withStyle(net.minecraft.ChatFormatting.DARK_GRAY));
+        entrySearch.setHint(Component.literal("Search entries...").withStyle(ChatFormatting.DARK_GRAY));
         sidebarRows = Math.max(1, (height - 210) / SIDEBAR_ROW);
         filterEntries();
         button("+ New entry", 16, height - 92, sidebarWidth - 12, () -> {
-            search = ""; sidebarScroll = 0;
+            search = "";
+            sidebarScroll = 0;
             selectSection(selected);
             addEntry(views.peek());
             revealSidebar(sectionEntries().size() - 1);
@@ -192,11 +227,11 @@ public final class AdvancedRestrictionScreen extends Screen {
 
     private void filterEntries() {
         sidebarEntries.clear();
-        String filter = search.trim().toLowerCase(java.util.Locale.ROOT);
+        String filter = search.trim().toLowerCase(Locale.ROOT);
         JsonArray entries = sectionEntries();
         for (int i = 0; i < entries.size(); i++) {
             JsonElement value = entries.get(i);
-            if (filter.isEmpty() || value.toString().toLowerCase(java.util.Locale.ROOT).contains(filter)) sidebarEntries.add(i);
+            if (filter.isEmpty() || value.toString().toLowerCase(Locale.ROOT).contains(filter)) sidebarEntries.add(i);
         }
         sidebarScroll = Math.max(0, Math.min(sidebarScroll, sidebarEntries.size() - sidebarRows));
     }
@@ -216,7 +251,10 @@ public final class AdvancedRestrictionScreen extends Screen {
         else root.page = index / rows;
         navigate();
         EditBox input = editFields.get("entry:" + index);
-        if (input != null) { setFocused(input); input.setFocused(true); }
+        if (input != null) {
+            setFocused(input);
+            input.setFocused(true);
+        }
     }
 
     private void copyCurrentEntry(View view) {
@@ -293,7 +331,9 @@ public final class AdvancedRestrictionScreen extends Screen {
     }
 
     private static List<Object> childPath(View view, Object key) {
-        List<Object> path = new ArrayList<>(view.path); path.add(key); return List.copyOf(path);
+        List<Object> path = new ArrayList<>(view.path);
+        path.add(key);
+        return List.copyOf(path);
     }
 
     private JsonElement resolve(List<Object> path) {
@@ -320,34 +360,43 @@ public final class AdvancedRestrictionScreen extends Screen {
 
     private void undo(boolean redo) {
         if (redo ? !history.canRedo() : !history.canUndo()) return;
-        String focus = editFields.entrySet().stream().filter(entry -> entry.getValue() == getFocused()).map(java.util.Map.Entry::getKey).findFirst().orElse(null);
+        String focus = editFields.entrySet().stream().filter(entry -> entry.getValue() == getFocused()).map(Map.Entry::getKey).findFirst().orElse(null);
         List<View> oldViews = new ArrayList<>(views);
-        java.util.Collections.reverse(oldViews);
+        Collections.reverse(oldViews);
         draft = redo ? history.redo() : history.undo();
         views.clear();
         for (View old : oldViews) {
             JsonElement value = resolve(old.path);
             if (value == null) break;
             View restored = new View(old.field, value, old.title, old.path);
-            restored.page = old.page; views.push(restored);
+            restored.page = old.page;
+            views.push(restored);
         }
         if (views.isEmpty()) selectSection(selected);
-        confirmDiscard = false; status = "";
+        confirmDiscard = false;
+        status = "";
         rebuildWidgets();
         if (focus != null && editFields.containsKey(focus)) {
-            var input = editFields.get(focus); setFocused(input); input.setFocused(true); input.moveCursorToEnd(false);
+            var input = editFields.get(focus);
+            setFocused(input);
+            input.setFocused(true);
+            input.moveCursorToEnd(false);
         }
     }
 
-    private void marker(int x, int y, int w, EditBox input, String help, String placeholder, java.util.function.Supplier<String> check) {
+    private void marker(int x, int y, int w, EditBox input, String help, String placeholder, Supplier<String> check) {
         validation.add(new EditorValidation(x, y, w, 20, input, Component.literal(help), Component.literal(placeholder), check, true));
     }
 
     private String entryError(View view, int index) {
         var values = view.value.getAsJsonArray();
         if (index >= values.size()) return null;
-        JsonArray single = new JsonArray(); single.add(values.get(index));
-        try { RestrictionForm.validate(view.field, single, "Entry " + (index + 1)); return null; }
+        JsonArray single = new JsonArray();
+        single.add(values.get(index));
+        try {
+            RestrictionForm.validate(view.field, single, "Entry " + (index + 1));
+            return null;
+        }
         catch (RuntimeException error) { return error.getMessage(); }
     }
 
@@ -365,20 +414,20 @@ public final class AdvancedRestrictionScreen extends Screen {
                 }
             }
             if (view.field.key().equals("recipeList") || view.field.key().equals("recipeExceptionList")) {
-                if (List.of("recipe", "mod", "tag").stream().filter(object::has).count() != 1)
-                    return "Choose exactly one recipe ID, mod ID, or output item tag";
+                if (List.of("recipe", "mod", "tag").stream().filter(object::has).count() + (object.has("output") || object.has("type") ? 1 : 0) != 1)
+                    return "Choose exactly one recipe ID, mod ID, output item tag, or output/type filter";
             }
             if (view.field.key().equals("blockReplacementList")) {
                 if ((field.key().equals("block") || field.key().equals("tag")) && object.has("block") == object.has("tag"))
                     return "Choose exactly one original block or tag";
                 if ((field.key().equals("block") || field.key().equals("replacement")) && object.has(field.key())) {
-                    var id = net.minecraft.resources.Identifier.tryParse(object.get(field.key()).getAsString());
+                    var id = Identifier.tryParse(object.get(field.key()).getAsString());
                     if (id != null && !BuiltInRegistries.BLOCK.containsKey(id)) return "Unknown block: " + id;
                     if (id != null) {
                         var block = BuiltInRegistries.BLOCK.getValue(id);
                         boolean supported = field.key().equals("replacement")
-                                ? com.decursioteam.decursio_stages.orestaging.OreStages.supported(block.defaultBlockState())
-                                : block.getStateDefinition().getPossibleStates().stream().allMatch(com.decursioteam.decursio_stages.orestaging.OreStages::supportedSource);
+                                ? OreStages.supported(block.defaultBlockState())
+                                : block.getStateDefinition().getPossibleStates().stream().allMatch(OreStages::supportedSource);
                         if (!supported) return "Unsupported block for ore replacement";
                     }
                 }
@@ -392,9 +441,9 @@ public final class AdvancedRestrictionScreen extends Screen {
             for (Field section : SECTIONS) {
                 RestrictionForm.validate(section, draft.get(section.key()), section.label());
                 if (section.key().equals("blockReplacementList")) {
-                    var replacements = com.decursioteam.decursio_stages.restrictions.BlockReplacement.CODEC.listOf()
+                    var replacements = BlockReplacement.CODEC.listOf()
                             .parse(JsonOps.INSTANCE, draft.get(section.key())).getOrThrow();
-                    replacements.forEach(com.decursioteam.decursio_stages.orestaging.OreStages::validate);
+                    replacements.forEach(OreStages::validate);
                 }
             }
             return null;
@@ -420,7 +469,10 @@ public final class AdvancedRestrictionScreen extends Screen {
             String value = "";
             if (view.field.kind() == Kind.CHOICES) {
                 value = view.field.choices().stream().filter(choice -> !values.contains(new JsonPrimitive(choice))).findFirst().orElse(null);
-                if (value == null) { status = "All choices are already included."; return; }
+                if (value == null) {
+                    status = "All choices are already included.";
+                    return;
+                }
             }
             values.add(value);
             changed(view);
@@ -463,7 +515,9 @@ public final class AdvancedRestrictionScreen extends Screen {
             marker(left, y, w, input, view.field.hint(), "", () -> entryError(view, index));
         }
         button("Copy", left + panelWidth - 114, y, 50, () -> {
-            values.asList().add(index + 1, values.get(index).deepCopy()); changed(view); navigate();
+            values.asList().add(index + 1, values.get(index).deepCopy());
+            changed(view);
+            navigate();
         }).setTooltip(Tooltip.create(Component.translatable("decursio_stages.gui.editor.entry.copy.tooltip")));
         button("Remove", left + panelWidth - 60, y, 60, () -> {
             values.remove(index);
@@ -559,9 +613,10 @@ public final class AdvancedRestrictionScreen extends Screen {
     }
 
     private String summary(JsonObject object) {
+        if (object.has("output") && object.has("type")) return object.get("output").getAsString() + " (" + object.get("type").getAsString() + ")";
         if (object.has("recipe") && !object.get("recipe").getAsString().isBlank()) return object.get("recipe").getAsString();
         if (object.has("mod") && !object.get("mod").getAsString().isBlank()) return "@" + object.get("mod").getAsString();
-        for (String key : List.of("block", "tag", "structure", "dimension", "entityID", "entityModID", "entityTag", "mobCategory", "effect", "item")) {
+        for (String key : List.of("output", "type", "block", "tag", "structure", "dimension", "entityID", "entityModID", "entityTag", "mobCategory", "effect", "item")) {
             if (object.has(key) && !object.get(key).getAsString().isBlank())
                 return key.equals("tag") ? "#" + object.get(key).getAsString() : object.get(key).getAsString();
         }
@@ -593,9 +648,9 @@ public final class AdvancedRestrictionScreen extends Screen {
                 }
                 CODECS.get(i).parse(JsonOps.INSTANCE, value).getOrThrow(IllegalArgumentException::new);
                 if (section.key().equals("blockReplacementList")) {
-                    var replacements = com.decursioteam.decursio_stages.restrictions.BlockReplacement.CODEC.listOf()
+                    var replacements = BlockReplacement.CODEC.listOf()
                             .parse(JsonOps.INSTANCE, value).getOrThrow();
-                    replacements.forEach(com.decursioteam.decursio_stages.orestaging.OreStages::validate);
+                    replacements.forEach(OreStages::validate);
                 }
             }
             if (!draft.equals(original)) apply.accept(result);
@@ -617,10 +672,10 @@ public final class AdvancedRestrictionScreen extends Screen {
             switch (key) {
                 case "recipe" -> parent.recipeIds().forEach(id);
                 case "mod" -> {
-                    java.util.Map<String, String> mods = new java.util.LinkedHashMap<>();
-                    net.neoforged.fml.ModList.get().getMods().forEach(info -> mods.put(info.getModId(), info.getDisplayName()));
+                    Map<String, String> mods = new LinkedHashMap<>();
+                    ModList.get().getMods().forEach(info -> mods.put(info.getModId(), info.getDisplayName()));
                     for (String recipeId : parent.recipeIds()) {
-                        var parsed = net.minecraft.resources.Identifier.tryParse(recipeId);
+                        var parsed = Identifier.tryParse(recipeId);
                         if (parsed != null) mods.putIfAbsent(parsed.getNamespace(), parsed.getNamespace());
                     }
                     mods.forEach((modId, label) -> result.add(new SearchableIdBox.Option(modId, label)));
@@ -631,7 +686,8 @@ public final class AdvancedRestrictionScreen extends Screen {
                 }
                 case "entityID" -> BuiltInRegistries.ENTITY_TYPE.forEach(entity -> result.add(new SearchableIdBox.Option(
                         BuiltInRegistries.ENTITY_TYPE.getKey(entity).toString(), entity.getDescription().getString())));
-                case "item" -> BuiltInRegistries.ITEM.forEach(item -> result.add(new SearchableIdBox.Option(
+                case "type" -> BuiltInRegistries.RECIPE_TYPE.keySet().forEach(type -> id.accept(type.toString()));
+                case "item", "output" -> BuiltInRegistries.ITEM.forEach(item -> result.add(new SearchableIdBox.Option(
                         BuiltInRegistries.ITEM.getKey(item).toString(), item.getDefaultInstance().getHoverName().getString())));
                 case "effect" -> BuiltInRegistries.MOB_EFFECT.forEach(effect -> result.add(new SearchableIdBox.Option(
                         BuiltInRegistries.MOB_EFFECT.getKey(effect).toString(), effect.getDisplayName().getString())));
@@ -642,7 +698,7 @@ public final class AdvancedRestrictionScreen extends Screen {
                 }
                 case "entityTag" -> BuiltInRegistries.ENTITY_TYPE.listTags().forEach(tag -> id.accept(tag.key().location().toString()));
                 case "biomes" -> {
-                    if (connection != null) connection.registryAccess().lookup(net.minecraft.core.registries.Registries.BIOME)
+                    if (connection != null) connection.registryAccess().lookup(Registries.BIOME)
                             .ifPresent(registry -> registry.keySet().forEach(value -> id.accept(value.toString())));
                 }
                 case "block", "replacement", "can_use_block_list", "can_place_block_list", "can_break_block_list" ->
@@ -650,7 +706,7 @@ public final class AdvancedRestrictionScreen extends Screen {
                                 BuiltInRegistries.BLOCK.getKey(block).toString(), block.getName().getString())));
                 default -> { }
             }
-            result.sort(java.util.Comparator.comparing(SearchableIdBox.Option::id));
+            result.sort(Comparator.comparing(SearchableIdBox.Option::id));
             return List.copyOf(result);
         });
     }
@@ -664,7 +720,11 @@ public final class AdvancedRestrictionScreen extends Screen {
         box.setTextColor(C_TEXT);
         box.setTextColorUneditable(C_MUTED);
         box.setTooltip(Tooltip.create(Component.literal("Type an ID or name to filter. Up/Down selects; Enter accepts; Escape closes.")));
-        box.setResponder(text -> { responder.accept(text); box.filter(text); });
+        box.setResponder(text -> {
+            responder.accept(text);
+            box.filter(text);
+        }
+        );
         addRenderableWidget(box);
         idBoxes.add(box);
         button("v", x + w - 20, y, 20, () -> {
@@ -677,13 +737,16 @@ public final class AdvancedRestrictionScreen extends Screen {
     }
 
     @Override
-    public boolean mouseClicked(net.minecraft.client.input.MouseButtonEvent event, boolean doubleClick) {
+    public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
         for (SearchableIdBox box : idBoxes) {
             if (box.clickPopup(event.x(), event.y(), event.button(), height)) return true;
             box.closePopup();
         }
         int sidebarIndex = sidebarIndexAt(event.x(), event.y());
-        if (event.button() == 0 && sidebarIndex >= 0) { openSidebarEntry(sidebarIndex); return true; }
+        if (event.button() == 0 && sidebarIndex >= 0) {
+            openSidebarEntry(sidebarIndex);
+            return true;
+        }
         boolean handled = super.mouseClicked(event, doubleClick);
         // Screen focuses the clicked button after its callback, so restore focus for browse buttons.
         for (SearchableIdBox box : idBoxes) {
@@ -710,9 +773,10 @@ public final class AdvancedRestrictionScreen extends Screen {
     }
 
     @Override
-    public boolean keyPressed(net.minecraft.client.input.KeyEvent event) {
+    public boolean keyPressed(KeyEvent event) {
         if (minecraft.hasControlDown() && (event.key() == org.lwjgl.glfw.GLFW.GLFW_KEY_Z || event.key() == org.lwjgl.glfw.GLFW.GLFW_KEY_Y)) {
-            undo(event.key() == org.lwjgl.glfw.GLFW.GLFW_KEY_Y || minecraft.hasShiftDown()); return true;
+            undo(event.key() == org.lwjgl.glfw.GLFW.GLFW_KEY_Y || minecraft.hasShiftDown());
+            return true;
         }
         if (getFocused() instanceof SearchableIdBox box && box.popupOpen()
                 && (event.key() == org.lwjgl.glfw.GLFW.GLFW_KEY_ESCAPE
@@ -747,7 +811,10 @@ public final class AdvancedRestrictionScreen extends Screen {
 
     @Override
     public void onClose() {
-        if (views.size() > 1) { views.pop(); navigate(); }
+        if (views.size() > 1) {
+            views.pop();
+            navigate();
+        }
         else cancel();
     }
 
@@ -782,8 +849,8 @@ public final class AdvancedRestrictionScreen extends Screen {
                 g.setComponentTooltipForNextFrame(font, List.of(Component.literal(marker.error)), mouseX, mouseY);
         }
         String hint = switch (SECTIONS.get(selected).key()) {
-            case "recipeList" -> "Recipes locked until the main stage is unlocked. Choose one recipe ID, mod ID, or output item tag.";
-            case "recipeExceptionList" -> "Recipes exempt from this rule. Choose one recipe ID, mod ID, or output item tag.";
+            case "recipeList" -> "Recipes locked until the main stage is unlocked. Choose one recipe ID, mod ID, output item tag, or output/type filter.";
+            case "recipeExceptionList" -> "Recipes exempt from this rule. Choose one recipe ID, mod ID, output item tag, or output/type filter.";
             case "structureList" -> "Structure rules apply while the player HAS the stage.";
             case "dimensionList" -> "Dimension access requires the stage. * Required field.";
             case "mobList" -> "Mob rules apply while the nearby player HAS the stage.";

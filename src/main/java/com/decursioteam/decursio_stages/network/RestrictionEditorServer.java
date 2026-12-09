@@ -14,6 +14,11 @@ import java.io.IOException;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.regex.Pattern;
+import com.decursioteam.decursio_stages.persistence.RestrictionSaveService;
+import java.nio.file.Path;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.server.permissions.Permissions;
+import net.neoforged.fml.loading.FMLPaths;
 
 /**
  * Server side of the restriction editor. The server owns the restriction files: the client only ever
@@ -27,7 +32,7 @@ public final class RestrictionEditorServer {
 
     public static void open(ServerPlayer player, @Nullable String select, @Nullable Component status, boolean error) {
         String token;
-        try { token = com.decursioteam.decursio_stages.persistence.RestrictionSaveService.version(directory()); }
+        try { token = RestrictionSaveService.version(directory()); }
         catch (IOException failure) {
             DecursioStages.LOGGER.error("Cannot read restriction sources", failure);
             player.sendSystemMessage(Component.literal("Cannot open restriction editor: " + failure.getMessage()));
@@ -38,7 +43,7 @@ public final class RestrictionEditorServer {
                 .sorted(Map.Entry.comparingByKey())
                 .forEach(e -> snapshot.put(e.getKey(), e.getValue().deepCopy()));
         DecursioStages.NETWORK.sendToPlayer(player, new OpenRestrictEditorMessage(snapshot, select, status, error, token,
-                player.level().registryAccess().lookupOrThrow(net.minecraft.core.registries.Registries.STRUCTURE)
+                player.level().registryAccess().lookupOrThrow(Registries.STRUCTURE)
                         .keySet().stream().map(Object::toString).sorted().toList(),
                 player.level().getServer().getRecipeManager().getRecipes().stream().map(recipe -> recipe.id().identifier().toString()).sorted().toList()));
     }
@@ -46,7 +51,7 @@ public final class RestrictionEditorServer {
     public static void handle(EditRestrictionMessage message, IPayloadContext context) {
         ServerPlayer player = (ServerPlayer) context.player();
         if (player == null) return;
-        if (!player.permissions().hasPermission(net.minecraft.server.permissions.Permissions.COMMANDS_GAMEMASTER)) {
+        if (!player.permissions().hasPermission(Permissions.COMMANDS_GAMEMASTER)) {
             DecursioStages.LOGGER.warn("{} tried to edit restrictions without permission", player.getName().getString());
             return;
         }
@@ -67,18 +72,18 @@ public final class RestrictionEditorServer {
         }
     }
 
-    private static java.nio.file.Path directory() {
-        return net.neoforged.fml.loading.FMLPaths.CONFIGDIR.get().resolve(DecursioStages.MOD_ID).resolve("restrictions");
+    private static Path directory() {
+        return FMLPaths.CONFIGDIR.get().resolve(DecursioStages.MOD_ID).resolve("restrictions");
     }
 
     private static void save(ServerPlayer player, EditRestrictionMessage message) throws IOException {
-        com.decursioteam.decursio_stages.persistence.RestrictionSaveService.edit(directory(), message.getVersion(),
+        RestrictionSaveService.edit(directory(), message.getVersion(),
                 message.getOriginalName(), message.getName(), JsonParser.parseString(message.getJson()).getAsJsonObject());
         open(player, message.getName(), Component.translatable("decursio_stages.gui.editor.status.saved", message.getName()), false);
     }
 
     private static void delete(ServerPlayer player, EditRestrictionMessage message) throws IOException {
-        com.decursioteam.decursio_stages.persistence.RestrictionSaveService.edit(directory(), message.getVersion(),
+        RestrictionSaveService.edit(directory(), message.getVersion(),
                 message.getName(), message.getName(), null);
         open(player, null, Component.translatable("decursio_stages.gui.editor.status.deleted", message.getName()), false);
     }

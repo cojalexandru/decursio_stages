@@ -25,7 +25,7 @@ public class ItemRestriction {
     public static Codec<ItemRestriction> codec() {
         return RecordCodecBuilder.create(instance -> instance.group(
                 Identifier.CODEC.fieldOf("item").orElse(Identifier.parse("")).forGetter(ItemRestriction::getResourceLocation),
-                CompoundTag.CODEC.optionalFieldOf("nbt").orElse(null).forGetter(itemRestriction -> java.util.Optional.ofNullable(itemRestriction.compoundTag))
+                CompoundTag.CODEC.optionalFieldOf("nbt").orElse(null).forGetter(itemRestriction -> Optional.ofNullable(itemRestriction.compoundTag))
         ).apply(instance, ItemRestriction::new));
     }
 

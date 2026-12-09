@@ -7,10 +7,10 @@ import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.network.chat.Component;
 import java.util.Objects;
 import java.util.function.Supplier;
+import net.minecraft.client.gui.Font;
 
 import static com.decursioteam.decursio_stages.client.screens.RestrictionEditorTheme.*;
 
-/** A field-sized error indicator with an explanation; no extra modal dialogs. */
 final class EditorValidation {
     final int x, y, width, height;
     final Supplier<String> check;
@@ -20,8 +20,15 @@ final class EditorValidation {
     String error;
 
     EditorValidation(int x, int y, int width, int height, EditBox input, Component help, Component placeholder, Supplier<String> check, boolean line) {
-        this.x = x; this.y = y; this.width = width; this.height = height;
-        this.input = input; this.help = help; this.placeholder = placeholder == null ? Component.empty() : placeholder; this.check = check; this.line = line;
+        this.x = x;
+        this.y = y;
+        this.width = width;
+        this.height = height;
+        this.input = input;
+        this.help = help;
+        this.placeholder = placeholder == null ? Component.empty() : placeholder;
+        this.check = check;
+        this.line = line;
         refresh();
     }
     void refresh() {
@@ -38,7 +45,7 @@ final class EditorValidation {
         }
         error = next;
     }
-    void render(GuiGraphicsExtractor g, net.minecraft.client.gui.Font font) {
+    void render(GuiGraphicsExtractor g, Font font) {
         if (error == null) return;
         g.fill(x - 1, y - 1, x + width + 1, y, C_ERR);
         g.fill(x - 1, y + height, x + width + 1, y + height + 1, C_ERR);

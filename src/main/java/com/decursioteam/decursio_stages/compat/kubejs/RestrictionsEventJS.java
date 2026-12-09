@@ -6,6 +6,7 @@ import com.mojang.serialization.JsonOps;
 import dev.latvian.mods.kubejs.event.KubeEvent;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import com.decursioteam.decursio_stages.datagen.RestrictionSchema;
 
 public final class RestrictionsEventJS implements KubeEvent {
     private final Map<String, JsonObject> definitions = new LinkedHashMap<>();
@@ -18,7 +19,6 @@ public final class RestrictionsEventJS implements KubeEvent {
         return builder;
     }
 
-    /** Full restriction JSON, with the same schema as a config restriction file. */
     public void custom(String name, JsonObject json) {
         checkName(name);
         if (definitions.containsKey(name)) throw new IllegalArgumentException("Duplicate script restriction: " + name);
@@ -36,7 +36,7 @@ public final class RestrictionsEventJS implements KubeEvent {
                 throw new IllegalArgumentException(name + ": missing Restriction Data object");
             JsonObject data = json.getAsJsonObject("Restriction Data");
             if (!data.has("stage")) throw new IllegalArgumentException(name + ": missing stage");
-            com.decursioteam.decursio_stages.datagen.RestrictionSchema.validate(json);
+            RestrictionSchema.validate(json);
             data.addProperty("stage", StageBindings.normalizeStage(data.get("stage").getAsString()));
             data.remove("name");
             Restrictions.codec(name).parse(JsonOps.INSTANCE, json)

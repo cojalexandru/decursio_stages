@@ -9,4 +9,6 @@ DecursioStagesEvents.restrictions(event => {
     .recipeTag('minecraft:planks')
     .recipeMod('mekanism')
     .exceptRecipe('mekanism:basic_bin')
+  event.create('charcoal_smelting', 'age_2')
+    .recipeOutput('minecraft:charcoal', 'minecraft:smelting')
 })

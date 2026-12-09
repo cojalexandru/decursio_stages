@@ -26,7 +26,8 @@ public class RestrictionCodec {
     protected final List<ItemExclusion> exceptionList;
     protected final List<BlockReplacement> blockReplacementList;
     public List<BlockReplacement> getBlockReplacementList() { return blockReplacementList; }
-    protected final List<RecipeSelector> recipeList, recipeExceptionList;
+    protected final List<RecipeSelector> recipeList;
+    protected final List<RecipeSelector> recipeExceptionList;
     public List<RecipeSelector> getRecipeList() { return recipeList; }
     public List<RecipeSelector> getRecipeExceptionList() { return recipeExceptionList; }
     protected String name;
@@ -34,7 +35,8 @@ public class RestrictionCodec {
 
     private RestrictionCodec(String name, String stage, List<ItemRestriction> itemList, List<FluidRestriction> fluidList, List<Identifier> tagList, List<MobRestriction> mobList, List<DimensionRestriction> dimensionList,  List<StructureRestriction> structureList, List<String> modList, List<String> containerList, List<ItemExclusion> exceptionList, List<BlockReplacement> blockReplacementList, List<RecipeSelector> recipeList, List<RecipeSelector> recipeExceptionList) {
         this.name = name;
-        this.recipeList = List.copyOf(recipeList); this.recipeExceptionList = List.copyOf(recipeExceptionList);
+        this.recipeList = List.copyOf(recipeList);
+        this.recipeExceptionList = List.copyOf(recipeExceptionList);
         this.stage = stage;
         this.itemList = itemList;
         this.fluidList = fluidList;
@@ -49,7 +51,8 @@ public class RestrictionCodec {
     }
 
     private RestrictionCodec(String name) {
-        recipeList = List.of(); recipeExceptionList = List.of();
+        recipeList = List.of();
+        recipeExceptionList = List.of();
         this.name = name;
         this.itemList = new ArrayList<>();
         this.fluidList = new ArrayList<>();
@@ -121,7 +124,6 @@ public class RestrictionCodec {
     public List<ItemExclusion> getExceptionList() {
         return exceptionList;
     }
-
 
     public String getName() {
         return name;

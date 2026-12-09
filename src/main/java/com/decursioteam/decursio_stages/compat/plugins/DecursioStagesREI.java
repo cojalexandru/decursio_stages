@@ -20,32 +20,42 @@ import me.shedaniel.rei.forge.REIPluginClient;
 import net.minecraft.world.item.ItemStack;
 
 import java.util.List;
-
+import com.decursioteam.decursio_stages.client.ClientRecipeVisibility;
+import com.decursioteam.decursio_stages.client.RecipeViewerUpdates;
+import com.decursioteam.decursio_stages.recipes.RecipeVisibilityIndex;
+import me.shedaniel.rei.api.client.REIRuntime;
+import me.shedaniel.rei.api.client.gui.screen.DisplayScreen;
+import me.shedaniel.rei.api.client.registry.display.DisplayRegistry;
+import me.shedaniel.rei.api.client.view.ViewSearchBuilder;
+import net.minecraft.client.Minecraft;
+import net.minecraft.world.item.crafting.display.RecipeDisplayEntry;
+import net.neoforged.neoforge.client.event.ClientTickEvent;
+import net.neoforged.neoforge.common.NeoForge;
 
 @REIPluginClient
 public class DecursioStagesREI implements REIClientPlugin {
 
     private long recipeRevision = -1;
     private BasicFilteringRule<?> filteringRule;
-    private final com.decursioteam.decursio_stages.client.RecipeViewerUpdates<EntryStack<?>> updates;
+    private final RecipeViewerUpdates<EntryStack<?>> updates;
 
     public DecursioStagesREI() {
-        net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.client.event.ClientTickEvent.Post event) -> {
-            long revision = com.decursioteam.decursio_stages.client.ClientRecipeVisibility.revision();
+        NeoForge.EVENT_BUS.addListener((ClientTickEvent.Post event) -> {
+            long revision = ClientRecipeVisibility.revision();
             if (recipeRevision == revision || EntryRegistry.getInstance().isReloading()) return;
             recipeRevision = revision;
-            var minecraft = net.minecraft.client.Minecraft.getInstance();
-            if (minecraft.player != null && minecraft.screen instanceof me.shedaniel.rei.api.client.gui.screen.DisplayScreen screen) {
-                var context = me.shedaniel.rei.api.client.view.ViewSearchBuilder.builder();
+            var minecraft = Minecraft.getInstance();
+            if (minecraft.player != null && minecraft.screen instanceof DisplayScreen screen) {
+                var context = ViewSearchBuilder.builder();
                 screen.getResultsToNotice().forEach(context::addRecipesFor);
                 screen.getIngredientsToNotice().forEach(context::addUsagesFor);
                 if (screen.getResultsToNotice().isEmpty() && screen.getIngredientsToNotice().isEmpty()) context.addAllCategories();
                 context.setPreferredOpenedCategory(screen.getCurrentCategoryId());
-                minecraft.setScreen(me.shedaniel.rei.api.client.REIRuntime.getInstance().getPreviousScreen());
+                minecraft.setScreen(REIRuntime.getInstance().getPreviousScreen());
                 context.open();
             }
         });
-        updates = new com.decursioteam.decursio_stages.client.RecipeViewerUpdates<>(
+        updates = new RecipeViewerUpdates<>(
                 () -> EntryRegistry.getInstance().getEntryStacks().toList(),
                 entry -> entry.getType() == VanillaEntryTypes.ITEM ? (ItemStack) entry.getValue() : null,
                 entry -> entry.getType() == VanillaEntryTypes.FLUID ? ((FluidStack) entry.getValue()).getFluid() : null,
@@ -56,20 +66,23 @@ public class DecursioStagesREI implements REIClientPlugin {
     @Override
     public void registerBasicEntryFiltering(BasicFilteringRule<?> rule) {
         if (filteringRule == rule) updates.catalogChanged();
-        else { filteringRule = rule; updates.runtimeChanged(); }
+        else {
+            filteringRule = rule;
+            updates.runtimeChanged();
+        }
     }
 
     @Override
-    public void registerDisplays(me.shedaniel.rei.api.client.registry.display.DisplayRegistry registry) {
+    public void registerDisplays(DisplayRegistry registry) {
         registry.registerVisibilityPredicate((category, display) -> {
             Object origin = registry.getDisplayOrigin(display);
-            if (origin instanceof net.minecraft.world.item.crafting.display.RecipeDisplayEntry entry
-                    && com.decursioteam.decursio_stages.client.ClientRecipeVisibility.hiddenDisplay(entry.id().index()))
+            if (origin instanceof RecipeDisplayEntry entry
+                    && ClientRecipeVisibility.hiddenDisplay(entry.id().index()))
                 return dev.architectury.event.EventResult.interruptFalse();
             var ids = display.provideInternalDisplayIds();
-            if (ids.isEmpty()) ids = display.getDisplayLocation().map(java.util.List::of).orElse(java.util.List.of());
-            return com.decursioteam.decursio_stages.recipes.RecipeVisibilityIndex.hidden(ids,
-                    com.decursioteam.decursio_stages.client.ClientRecipeVisibility.blocked())
+            if (ids.isEmpty()) ids = display.getDisplayLocation().map(List::of).orElse(List.of());
+            return RecipeVisibilityIndex.hidden(ids,
+                    ClientRecipeVisibility.blocked())
                     ? dev.architectury.event.EventResult.interruptFalse() : dev.architectury.event.EventResult.pass();
         });
     }
@@ -81,20 +94,23 @@ public class DecursioStagesREI implements REIClientPlugin {
             return List.of(new Rectangle(b.getX(), b.getY(), b.getWidth(), b.getHeight()));
         });
         registry.registerDraggableStackVisitor(new DraggableStackVisitor<RestrictEditorScreen>() {
-            @Override public <R extends Screen> boolean isHandingScreen(R screen) {
+            @Override
+            public <R extends Screen> boolean isHandingScreen(R screen) {
                 return screen instanceof RestrictEditorScreen;
             }
             private boolean supported(EntryStack<?> stack) {
                 return stack.getType() == VanillaEntryTypes.ITEM || stack.getType() == VanillaEntryTypes.FLUID;
             }
-            @Override public Stream<BoundsProvider> getDraggableAcceptingBounds(
+            @Override
+            public Stream<BoundsProvider> getDraggableAcceptingBounds(
                     DraggingContext<RestrictEditorScreen> context,
                     DraggableStack dragged) {
                 if (!supported(dragged.getStack())) return Stream.empty();
                 var b = context.getScreen().dropBounds();
                 return Stream.of(BoundsProvider.ofRectangle(new Rectangle(b.getX(), b.getY(), b.getWidth(), b.getHeight())));
             }
-            @Override public DraggedAcceptorResult acceptDraggedStack(
+            @Override
+            public DraggedAcceptorResult acceptDraggedStack(
                     DraggingContext<RestrictEditorScreen> context,
                     DraggableStack dragged) {
                 var screen = context.getScreen();

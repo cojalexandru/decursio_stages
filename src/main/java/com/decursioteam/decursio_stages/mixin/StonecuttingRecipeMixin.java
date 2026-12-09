@@ -23,5 +23,7 @@ public abstract class StonecuttingRecipeMixin implements WorkstationRefresh {
     private Optional<RecipeHolder<StonecutterRecipe>> decstages$filter(Optional<RecipeHolder<StonecutterRecipe>> recipe) {
         return decstages$player == null ? recipe : recipe.filter(r -> !RecipeStages.policy(decstages$player).contains(r.id().identifier()));
     }
-    @Override public void decstages$refresh() { setupResultSlot(((StonecutterMenu) (Object) this).getSelectedRecipeIndex()); }
+
+    @Override
+    public void decstages$refresh() { setupResultSlot(((StonecutterMenu) (Object) this).getSelectedRecipeIndex()); }
 }
