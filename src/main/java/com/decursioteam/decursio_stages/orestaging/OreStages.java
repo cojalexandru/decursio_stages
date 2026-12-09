@@ -24,8 +24,8 @@ import net.minecraftforge.event.server.ServerStoppedEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 
 import java.util.*;
+import com.decursioteam.decursio_stages.restrictions.BlockReplacement;
 
-/** Server-owned views. Rules never modify saved blocks or another player's packet. */
 public final class OreStages {
     private record Rule(String stage, boolean fakePlayers, Map<BlockState, BlockState> states) {}
     private static List<Rule> rules = List.of();
@@ -45,7 +45,6 @@ public final class OreStages {
         public boolean empty() { return states.isEmpty(); }
     }
 
-    /** Source emission is allowed: every lit/unlit state maps to the same replacement. */
     public static boolean supportedSource(BlockState state) {
         return !state.hasBlockEntity() && state.getFluidState().isEmpty() && !state.isAir()
                 && state.isCollisionShapeFullBlock(EmptyBlockGetter.INSTANCE, BlockPos.ZERO)
@@ -56,7 +55,7 @@ public final class OreStages {
         return supportedSource(state) && state.getLightEmission() == 0;
     }
 
-    public static void validate(com.decursioteam.decursio_stages.restrictions.BlockReplacement rule) {
+    public static void validate(BlockReplacement rule) {
         if (!BuiltInRegistries.BLOCK.containsKey(rule.replacement())
                 || !supported(BuiltInRegistries.BLOCK.get(rule.replacement()).defaultBlockState()))
             throw new IllegalArgumentException("Replacement must be a known opaque, unlit full cube without fluid or block entity: " + rule.replacement());
@@ -158,6 +157,13 @@ public final class OreStages {
         if (view.pending.isEmpty()) view.refreshStates.clear();
     }
 
-    @SubscribeEvent public void logout(PlayerEvent.PlayerLoggedOutEvent event) { VIEWS.remove(event.getEntity().getUUID()); }
-    @SubscribeEvent public void stopped(ServerStoppedEvent event) { VIEWS.clear(); OreViewCache.clear(); rules = List.of(); revision = -1; }
+    @SubscribeEvent
+    public void logout(PlayerEvent.PlayerLoggedOutEvent event) { VIEWS.remove(event.getEntity().getUUID()); }
+    @SubscribeEvent
+    public void stopped(ServerStoppedEvent event) {
+        VIEWS.clear();
+        OreViewCache.clear();
+        rules = List.of();
+        revision = -1;
+    }
 }

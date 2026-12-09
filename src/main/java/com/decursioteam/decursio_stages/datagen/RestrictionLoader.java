@@ -8,7 +8,6 @@ import java.nio.file.*;
 import java.util.*;
 import java.util.zip.ZipFile;
 
-/** Reads and compiles an isolated candidate, then publishes one complete registry reference. */
 public final class RestrictionLoader {
     private static final Gson JSON = new GsonBuilder().create();
     private RestrictionLoader() {}
@@ -24,7 +23,6 @@ public final class RestrictionLoader {
         }
     }
 
-    /** Compile a prospective filesystem without modifying files or publishing any live state. */
     public static RestrictionsData prepare(Path directory, Map<Path, byte[]> changes) throws IOException {
         RestrictionsData candidate = RestrictionsData.candidate();
         List<String> errors = new ArrayList<>();

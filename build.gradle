@@ -73,6 +73,7 @@ mixin {
 sourceSets.main.resources { srcDir 'src/generated/resources' }
 
 repositories {
+    maven { url = 'https://api.modrinth.com/maven'; content { includeGroup 'maven.modrinth' } }
     maven {
         url 'https://maven.latvian.dev/releases'
         content { includeGroup 'dev.latvian.mods' }
@@ -86,6 +87,7 @@ repositories {
 }
 
 dependencies {
+    compileOnly fg.deobf('maven.modrinth:curios:IPQlZkz1')
 
     minecraft "net.minecraftforge:forge:${minecraft_version}-${forge_version}"
 

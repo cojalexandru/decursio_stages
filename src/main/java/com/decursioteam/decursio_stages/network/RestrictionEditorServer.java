@@ -16,6 +16,7 @@ import java.nio.file.Path;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.regex.Pattern;
+import com.decursioteam.decursio_stages.persistence.RestrictionSaveService;
 
 /**
  * Server side of the restriction editor. The server owns the restriction files: the client only ever
@@ -29,7 +30,7 @@ public final class RestrictionEditorServer {
 
     public static void open(ServerPlayer player, @Nullable String select, @Nullable Component status, boolean error) {
         String token;
-        try { token = com.decursioteam.decursio_stages.persistence.RestrictionSaveService.version(directory()); }
+        try { token = RestrictionSaveService.version(directory()); }
         catch (IOException failure) {
             DecursioStages.LOGGER.error("Cannot read restriction sources", failure);
             player.sendSystemMessage(Component.literal("Cannot open restriction editor: " + failure.getMessage()));
@@ -73,13 +74,13 @@ public final class RestrictionEditorServer {
     }
 
     private static void save(ServerPlayer player, EditRestrictionMessage message) throws IOException {
-        com.decursioteam.decursio_stages.persistence.RestrictionSaveService.edit(directory(), message.getVersion(),
+        RestrictionSaveService.edit(directory(), message.getVersion(),
                 message.getOriginalName(), message.getName(), JsonParser.parseString(message.getJson()).getAsJsonObject());
         open(player, message.getName(), Component.translatable("decursio_stages.gui.editor.status.saved", message.getName()), false);
     }
 
     private static void delete(ServerPlayer player, EditRestrictionMessage message) throws IOException {
-        com.decursioteam.decursio_stages.persistence.RestrictionSaveService.edit(directory(), message.getVersion(),
+        RestrictionSaveService.edit(directory(), message.getVersion(),
                 message.getName(), message.getName(), null);
         open(player, null, Component.translatable("decursio_stages.gui.editor.status.deleted", message.getName()), false);
     }

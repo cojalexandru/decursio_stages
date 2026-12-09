@@ -38,7 +38,9 @@ public final class RecipeVisibilitySync {
         player.getRecipeBook().sendInitialRecipeBook(player);
     }
 
-    @SubscribeEvent public static void logout(PlayerEvent.PlayerLoggedOutEvent event) { STATES.remove(event.getEntity().getUUID()); }
-    @SubscribeEvent public static void stopped(ServerStoppedEvent event) { STATES.clear(); }
+    @SubscribeEvent
+    public static void logout(PlayerEvent.PlayerLoggedOutEvent event) { STATES.remove(event.getEntity().getUUID()); }
+    @SubscribeEvent
+    public static void stopped(ServerStoppedEvent event) { STATES.clear(); }
     private RecipeVisibilitySync() {}
 }

@@ -91,7 +91,6 @@ public class ContainerEvents {
         Player player = event.player;
 
         var registry = RestrictionsData.getRegistry();
-        // Check stage policy each tick, including dynamic KubeJS Check handlers.
         List<String> active = registry.getRestrictions().entrySet().stream()
                 .filter(entry -> (!(player instanceof FakePlayer) || entry.getValue().getSettingsCodec().getApplyToFakePlayers())
                         && !hasStage(player, entry.getValue().getData().getStage().toLowerCase(Locale.ROOT)))
@@ -134,21 +133,26 @@ public class ContainerEvents {
     public void onEquipmentChange(LivingEquipmentChangeEvent event) {
         if (event.getEntity().level().isClientSide || !(event.getEntity() instanceof Player player)) return;
 
+        for (EquipmentSlot slot : ARMOR_SLOTS) {
+            ItemStack item = player.getItemBySlot(slot);
+            if (isEquipmentRestricted(player, item)) dropItemStack(player, item);
+        }
+    }
+
+    public static boolean isEquipmentRestricted(Player player, ItemStack stack) {
+        if (stack.isEmpty()) return false;
+
         var registry = RestrictionsData.getRegistry();
-        registry.getRestrictions().forEach((name, restriction) -> {
+        for (var entry : registry.getRestrictions().entrySet()) {
+            var restriction = entry.getValue();
             var settings = restriction.getSettingsCodec();
-            if (!settings.getApplyToFakePlayers() && player instanceof FakePlayer) return;
+            if (!settings.getCheckPlayerEquipment()) continue;
+            if (!settings.getApplyToFakePlayers() && player instanceof FakePlayer) continue;
 
             String stage = restriction.getData().getStage().toLowerCase(Locale.ROOT);
-            if (settings.getCheckPlayerEquipment() && !hasStage(player, stage)) {
-                CompiledRestriction compiled = registry.compiled(name);
-                for (EquipmentSlot slot : ARMOR_SLOTS) {
-                    ItemStack item = player.getItemBySlot(slot);
-                    if (compiled.matches(item, ResourceUtil.CHECK_TYPES.ALL)) {
-                        dropItemStack(player, item);
-                    }
-                }
-            }
-        });
+            if (registry.compiled(entry.getKey()).matches(stack, ResourceUtil.CHECK_TYPES.ALL)
+                    && !hasStage(player, stage)) return true;
+        }
+        return false;
     }
 }

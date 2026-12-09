@@ -1,13 +1,10 @@
 package com.decursioteam.decursio_stages.compat.ftbquests;
 
-import com.decursioteam.decursio_stages.DecursioStages;
 import dev.ftb.mods.ftblibrary.icon.Icons;
 import dev.ftb.mods.ftbquests.api.FTBQuestsAPI;
 import dev.ftb.mods.ftbquests.quest.reward.RewardType;
 import dev.ftb.mods.ftbquests.quest.reward.RewardTypes;
-import dev.ftb.mods.ftbquests.quest.reward.StageReward;
 import dev.ftb.mods.ftbquests.quest.task.*;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.ModList;
 import net.minecraftforge.fml.common.Mod;

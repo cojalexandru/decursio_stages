@@ -5,8 +5,10 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import net.minecraft.resources.ResourceLocation;
 import java.util.Set;
+import com.decursioteam.decursio_stages.mobstaging.MobRestriction;
+import com.mojang.serialization.JsonOps;
+import net.minecraft.world.entity.MobSpawnType;
 
-/** Fluent builder for the existing restriction JSON schema. */
 public final class RestrictionBuilder {
     private static final Set<String> BOOLEAN_SETTINGS = Set.of("hideInJEI_REI", "canPickupItems",
             "dropItemsFromInventory", "dropArmorFromInventory", "canUseItems", "canRightClickBlocks",
@@ -28,30 +30,62 @@ public final class RestrictionBuilder {
         array(list).add(entry);
         return this;
     }
+
     private JsonArray array(String key) {
         if (!data.has(key)) data.add(key, new JsonArray());
         return data.getAsJsonArray(key);
     }
+
     private static String id(String id) {
         ResourceLocation parsed = ResourceLocation.tryParse(id);
         if (parsed == null) throw new IllegalArgumentException("Invalid resource ID: " + id);
         return parsed.toString();
     }
+
     private static String modId(String mod) {
         if (!mod.matches("[a-z0-9_.-]+")) throw new IllegalArgumentException("Invalid mod ID: " + mod);
         return mod;
     }
 
-    public RestrictionBuilder recipe(String recipe) { array("recipeList").add(id(recipe)); return this; }
+    public RestrictionBuilder recipe(String recipe) {
+        array("recipeList").add(id(recipe));
+        return this;
+    }
     public RestrictionBuilder recipeMod(String mod) { return entry("recipeList", "mod", modId(mod)); }
     public RestrictionBuilder recipeTag(String tag) { return entry("recipeList", "tag", id(tag)); }
-    public RestrictionBuilder exceptRecipe(String recipe) { array("recipeExceptionList").add(id(recipe)); return this; }
+    public RestrictionBuilder exceptRecipe(String recipe) {
+        array("recipeExceptionList").add(id(recipe));
+        return this;
+    }
     public RestrictionBuilder exceptRecipeMod(String mod) { return entry("recipeExceptionList", "mod", modId(mod)); }
     public RestrictionBuilder exceptRecipeTag(String tag) { return entry("recipeExceptionList", "tag", id(tag)); }
 
+    private RestrictionBuilder recipeOutput(String list, String output, String type) {
+        JsonObject filter = new JsonObject();
+        filter.addProperty("output", id(output));
+        filter.addProperty("type", id(type));
+        array(list).add(filter);
+        return this;
+    }
+
+    public RestrictionBuilder recipeType(String type) { return entry("recipeList", "type", id(type)); }
+    public RestrictionBuilder recipeOutput(String output) { return entry("recipeList", "output", id(output)); }
+    public RestrictionBuilder recipeOutput(String output, String type) { return recipeOutput("recipeList", output, type); }
+
+    public RestrictionBuilder exceptRecipeType(String type) { return entry("recipeExceptionList", "type", id(type)); }
+    public RestrictionBuilder exceptRecipeOutput(String output) { return entry("recipeExceptionList", "output", id(output)); }
+    public RestrictionBuilder exceptRecipeOutput(String output, String type) { return recipeOutput("recipeExceptionList", output, type); }
+
     public RestrictionBuilder item(String id) { return entry("itemList", "item", id(id)); }
-    public RestrictionBuilder tag(String id) { array("tagList").add(id(id)); return this; }
-    public RestrictionBuilder mod(String mod) { array("modList").add(modId(mod)); return this; }
+    public RestrictionBuilder tag(String id) {
+        array("tagList").add(id(id));
+        return this;
+    }
+
+    public RestrictionBuilder mod(String mod) {
+        array("modList").add(modId(mod));
+        return this;
+    }
     public RestrictionBuilder fluid(String id) { return entry("fluidList", "fluid", id(id)); }
     public RestrictionBuilder fluidTag(String id) { return entry("fluidList", "tag", id(id)); }
     public RestrictionBuilder fluidMod(String mod) { return entry("fluidList", "mod", modId(mod)); }
@@ -138,7 +172,7 @@ public final class RestrictionBuilder {
         if (!entry.get("spawnType").isJsonArray() || entry.getAsJsonArray("spawnType").isEmpty())
             throw new IllegalArgumentException("spawnType must be a nonempty array");
         for (JsonElement type : entry.getAsJsonArray("spawnType"))
-            net.minecraft.world.entity.MobSpawnType.valueOf(type.getAsString());
+            MobSpawnType.valueOf(type.getAsString());
         if (!entry.has("whitelist_blacklist")) entry.addProperty("whitelist_blacklist", "BLACKLIST");
         if (!Set.of("BLACKLIST", "WHITELIST").contains(entry.get("whitelist_blacklist").getAsString()))
             throw new IllegalArgumentException("whitelist_blacklist must be BLACKLIST or WHITELIST");
@@ -155,8 +189,8 @@ public final class RestrictionBuilder {
         if (entry.has("minLight") && entry.has("maxLight") && entry.get("minLight").getAsInt() > entry.get("maxLight").getAsInt())
             throw new IllegalArgumentException("minLight cannot exceed maxLight");
         // Validate this entry directly: the outer restriction codec defaults malformed lists to empty.
-        com.decursioteam.decursio_stages.mobstaging.MobRestriction.codec()
-                .parse(com.mojang.serialization.JsonOps.INSTANCE, entry)
+        MobRestriction.codec()
+                .parse(JsonOps.INSTANCE, entry)
                 .getOrThrow(false, error -> { throw new IllegalArgumentException("Invalid mob rule: " + error); });
         array("mobList").add(entry);
         return this;

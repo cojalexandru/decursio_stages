@@ -6,7 +6,6 @@ import com.google.gson.JsonParser;
 import net.minecraft.network.FriendlyByteBuf;
 import java.util.*;
 
-/** Immutable wire snapshot. Compression is performed once, including for broadcasts. */
 public final class SyncRestrictionsMessage {
     private final long baseRevision, revision;
     private final boolean full;
@@ -21,14 +20,25 @@ public final class SyncRestrictionsMessage {
     private SyncRestrictionsMessage(long baseRevision, long revision, boolean full, Map<String, JsonObject> restrictions, Set<String> removed, byte[] encoded) {
         if (revision < 0 || (!full && (baseRevision < 0 || revision <= baseRevision))) throw new IllegalArgumentException("Invalid restriction revision");
         if (full && !removed.isEmpty()) throw new IllegalArgumentException("Snapshot cannot contain removals");
-        this.baseRevision = baseRevision; this.revision = revision; this.full = full;
-        Map<String, JsonObject> copy = new LinkedHashMap<>(); restrictions.forEach((name, json) -> copy.put(name, json.deepCopy()));
-        this.restrictions = Collections.unmodifiableMap(copy); this.removed = Set.copyOf(removed);
+        this.baseRevision = baseRevision;
+        this.revision = revision;
+        this.full = full;
+        Map<String, JsonObject> copy = new LinkedHashMap<>();
+        restrictions.forEach((name, json) -> copy.put(name, json.deepCopy()));
+        this.restrictions = Collections.unmodifiableMap(copy);
+        this.removed = Set.copyOf(removed);
         if (!Collections.disjoint(copy.keySet(), removed)) throw new IllegalArgumentException("Changed and removed rules overlap");
-        if (encoded != null) { payload = encoded; return; }
-        JsonObject changes = new JsonObject(); copy.forEach(changes::add);
-        JsonArray deleted = new JsonArray(); removed.forEach(deleted::add);
-        JsonObject envelope = new JsonObject(); envelope.add("changed", changes); envelope.add("removed", deleted);
+        if (encoded != null) {
+            payload = encoded;
+            return;
+        }
+        JsonObject changes = new JsonObject();
+        copy.forEach(changes::add);
+        JsonArray deleted = new JsonArray();
+        removed.forEach(deleted::add);
+        JsonObject envelope = new JsonObject();
+        envelope.add("changed", changes);
+        envelope.add("removed", deleted);
         payload = JsonPayload.compress(envelope.toString());
     }
 
@@ -39,16 +49,21 @@ public final class SyncRestrictionsMessage {
     public Set<String> removed() { return removed; }
 
     public void encode(FriendlyByteBuf buffer) {
-        buffer.writeBoolean(full); buffer.writeLong(baseRevision); buffer.writeLong(revision); buffer.writeByteArray(payload);
+        buffer.writeBoolean(full);
+        buffer.writeLong(baseRevision);
+        buffer.writeLong(revision);
+        buffer.writeByteArray(payload);
     }
 
     public static SyncRestrictionsMessage decode(FriendlyByteBuf buffer) {
-        boolean full = buffer.readBoolean(); long base = buffer.readLong(), revision = buffer.readLong();
+        boolean full = buffer.readBoolean();
+        long base = buffer.readLong(), revision = buffer.readLong();
         byte[] encoded = buffer.readByteArray(JsonPayload.MAX_BYTES);
         var json = JsonParser.parseString(JsonPayload.decompress(encoded)).getAsJsonObject();
         Map<String, JsonObject> rules = new LinkedHashMap<>();
         json.getAsJsonObject("changed").entrySet().forEach(e -> rules.put(e.getKey(), e.getValue().getAsJsonObject()));
-        Set<String> removed = new HashSet<>(); json.getAsJsonArray("removed").forEach(e -> removed.add(e.getAsString()));
+        Set<String> removed = new HashSet<>();
+        json.getAsJsonArray("removed").forEach(e -> removed.add(e.getAsString()));
         return new SyncRestrictionsMessage(base, revision, full, rules, removed, encoded);
     }
 }

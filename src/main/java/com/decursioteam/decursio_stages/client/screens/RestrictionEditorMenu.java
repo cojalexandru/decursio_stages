@@ -11,10 +11,15 @@ public final class RestrictionEditorMenu extends AbstractContainerMenu {
     public RestrictionEditorMenu() {
         super(null, -1);
         addSlot(new Slot(new SimpleContainer(1), 0, -10000, -10000) {
-            @Override public boolean mayPlace(ItemStack stack) { return false; }
-            @Override public boolean mayPickup(Player player) { return false; }
+            @Override
+            public boolean mayPlace(ItemStack stack) { return false; }
+            @Override
+            public boolean mayPickup(Player player) { return false; }
         });
     }
-    @Override public ItemStack quickMoveStack(Player player, int index) { return ItemStack.EMPTY; }
-    @Override public boolean stillValid(Player player) { return true; }
+
+    @Override
+    public ItemStack quickMoveStack(Player player, int index) { return ItemStack.EMPTY; }
+    @Override
+    public boolean stillValid(Player player) { return true; }
 }

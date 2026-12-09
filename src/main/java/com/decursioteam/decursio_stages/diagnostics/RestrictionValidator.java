@@ -22,8 +22,8 @@ import net.minecraft.world.level.material.Fluids;
 import net.minecraftforge.fml.ModList;
 
 import java.util.*;
+import net.minecraft.world.inventory.AbstractContainerMenu;
 
-/** Explicit, potentially expensive checks, run only when an operator requests validation. */
 public final class RestrictionValidator {
     private static final List<String> LISTS = List.of("itemList", "tagList", "modList", "fluidList", "exceptionList",
             "structureList", "dimensionList", "mobList", "containerList", "blockReplacementList", "recipeList", "recipeExceptionList");
@@ -31,8 +31,8 @@ public final class RestrictionValidator {
             "canPickupItems", "dropItemsFromInventory", "dropArmorFromInventory", "canUseItems", "canRightClickBlocks",
             "canBreakBlocks", "containerListWhitelist", "applyToFakePlayers");
     private static final Map<String, Set<String>> OBJECT_FIELDS = Map.ofEntries(
-            Map.entry("recipeList", Set.of("recipe", "mod", "tag")),
-            Map.entry("recipeExceptionList", Set.of("recipe", "mod", "tag")),
+            Map.entry("recipeList", Set.of("recipe", "mod", "tag", "output", "type")),
+            Map.entry("recipeExceptionList", Set.of("recipe", "mod", "tag", "output", "type")),
             Map.entry("itemList", Set.of("item", "nbt")),
             Map.entry("fluidList", Set.of("fluid", "tag", "mod")),
             Map.entry("exceptionList", Set.of("item", "tag", "mod", "nbt", "fluid", "fluidTag", "fluidMod")),
@@ -74,7 +74,8 @@ public final class RestrictionValidator {
     }
 
     private void issue(boolean error, String path, String message) {
-        if (error) errors++; else warnings++;
+        if (error) errors++;
+        else warnings++;
         if (issues.size() < 1000) issues.add((error ? "ERROR " : "WARN ") + rule + " / " + path + ": " + message
                 + " [" + RestrictionsData.getRegistry().effectiveSource(rule) + "]");
     }
@@ -85,7 +86,8 @@ public final class RestrictionValidator {
         var sources = RestrictionsData.getRegistry().sources(rule);
         if (sources.size() > 1) issue(false, "source", "Duplicate name; last loaded source wins. Definitions: " + String.join(" -> ", sources));
         if (!root.has("Restriction Data") || !root.get("Restriction Data").isJsonObject()) {
-            issue(true, "Restriction Data", "Required object is missing"); return;
+            issue(true, "Restriction Data", "Required object is missing");
+            return;
         }
         var data = root.getAsJsonObject("Restriction Data");
         if (!data.has("stage") || !data.get("stage").isJsonPrimitive() || !data.get("stage").getAsJsonPrimitive().isString() || data.get("stage").getAsString().isBlank())
@@ -97,7 +99,10 @@ public final class RestrictionValidator {
         for (String key : LISTS) {
             if (!data.has(key)) continue;
             JsonElement value = data.get(key);
-            if (!value.isJsonArray()) { issue(true, key, "Expected a list; a codec fallback may silently ignore this value"); continue; }
+            if (!value.isJsonArray()) {
+                issue(true, key, "Expected a list; a codec fallback may silently ignore this value");
+                continue;
+            }
             walkList(value.getAsJsonArray(), key, key);
         }
         if (root.has("Settings")) {
@@ -105,7 +110,8 @@ public final class RestrictionValidator {
             else {
                 var settings = root.getAsJsonObject("Settings");
                 for (var entry : settings.entrySet()) {
-                    String key = entry.getKey(); var value = entry.getValue();
+                    String key = entry.getKey();
+                    var value = entry.getValue();
                     if (!SETTINGS.contains(key)) issue(false, "Settings." + key, "Unknown setting (ignored)");
                     else if (!value.isJsonPrimitive()) issue(true, "Settings." + key, "Expected a primitive value");
                     else if (key.equals("advancedTooltips") && !Set.of("ALWAYS", "ADVANCED", "NONE").contains(value.getAsString()))
@@ -163,12 +169,15 @@ public final class RestrictionValidator {
                 return;
             } else if (value.isJsonObject()) {
                 var object = value.getAsJsonObject();
-                if (!OBJECT_FIELDS.containsKey(context)) { issue(true, path, "Expected a string entry, not an object"); return; }
+                if (!OBJECT_FIELDS.containsKey(context)) {
+                    issue(true, path, "Expected a string entry, not an object");
+                    return;
+                }
                 for (String key : REQUIRED.getOrDefault(context, List.of())) if (!object.has(key)) issue(true, path + "." + key, "Required field is missing");
                 for (String key : object.keySet()) if (!OBJECT_FIELDS.get(context).contains(key)) issue(false, path + "." + key, "Unknown field (ignored)");
                 if (context.equals("recipeList") || context.equals("recipeExceptionList")) {
-                    if (List.of("recipe", "mod", "tag").stream().filter(object::has).count() != 1)
-                        issue(true, path, "Choose exactly one recipe ID, mod ID, or output item tag");
+                    if (List.of("recipe", "mod", "tag").stream().filter(object::has).count() + (object.has("output") || object.has("type") ? 1 : 0) != 1)
+                        issue(true, path, "Choose exactly one recipe ID, mod ID, output item tag, or output/type filter");
                 }
                 if (context.equals("fluidList")) selectorCount(object, path, List.of("fluid", "tag", "mod"), true);
                 if (context.equals("exceptionList")) selectorCount(object, path, List.of("item", "mod", "tag"), false);
@@ -223,7 +232,8 @@ public final class RestrictionValidator {
                 else if (!ProcessorRecipes.supported(recipe.get().getType()))
                     issue(false, path, "Recipe type has no execution adapter: " + text);
             }
-            case "item" -> id(BuiltInRegistries.ITEM, value, path, false);
+            case "type" -> id(BuiltInRegistries.RECIPE_TYPE, value, path, false);
+            case "item", "output" -> id(BuiltInRegistries.ITEM, value, path, false);
             case "fluid" -> id(BuiltInRegistries.FLUID, value, path, false);
             case "effect" -> id(BuiltInRegistries.MOB_EFFECT, value, path, false);
             case "entityID" -> id(BuiltInRegistries.ENTITY_TYPE, value, path, false);
@@ -257,7 +267,7 @@ public final class RestrictionValidator {
                 else if (!text.equals("decursio_stages.inventoryMenu.CraftingGrid")) {
                     try {
                         Class<?> type = Class.forName(text, false, RestrictionValidator.class.getClassLoader());
-                        if (!net.minecraft.world.inventory.AbstractContainerMenu.class.isAssignableFrom(type))
+                        if (!AbstractContainerMenu.class.isAssignableFrom(type))
                             issue(false, path, "Class is not a container menu: " + text);
                     } catch (ClassNotFoundException | LinkageError ex) { issue(false, path, "Unknown/unavailable menu class: " + text); }
                 }
@@ -267,9 +277,15 @@ public final class RestrictionValidator {
     }
 
     private <T> void id(Registry<T> registry, JsonElement value, String path, boolean tag) {
-        if (!value.getAsJsonPrimitive().isString()) { issue(true, path, "Expected a resource ID string"); return; }
+        if (!value.getAsJsonPrimitive().isString()) {
+            issue(true, path, "Expected a resource ID string");
+            return;
+        }
         ResourceLocation id = ResourceLocation.tryParse(value.getAsString());
-        if (id == null) { issue(true, path, "Invalid resource ID: " + value); return; }
+        if (id == null) {
+            issue(true, path, "Invalid resource ID: " + value);
+            return;
+        }
         if (tag) {
             if (registry.getTag(TagKey.create(registry.key(), id)).map(set -> set.size() == 0).orElse(true))
                 issue(false, path, "Empty or unknown tag: #" + id + " (matches nothing)");
@@ -333,7 +349,8 @@ public final class RestrictionValidator {
             for (int i = 0; i < matching.size(); i++) for (int j = i + 1; j < matching.size(); j++) {
                 String a = matching.get(i), b = matching.get(j);
                 if (only != null && !a.equals(only) && !b.equals(only) || !fluidPairs.add(List.of(a, b))) continue;
-                var first = registry.getRestrictions().get(a); var second = registry.getRestrictions().get(b);
+                var first = registry.getRestrictions().get(a);
+                var second = registry.getRestrictions().get(b);
                 if (first.getData().getStage().equals(second.getData().getStage()) && first.getSettingsCodec().getHideInJEI() == second.getSettingsCodec().getHideInJEI()) continue;
                 rule = only == null ? a : only;
                 issue(false, "fluid overlap", a + " and " + b + " both match " + BuiltInRegistries.FLUID.getKey(fluid)

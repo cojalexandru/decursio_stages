@@ -26,10 +26,8 @@ import java.util.stream.Collectors;
 public final class RecipeStages {
     private static final Map<AbstractContainerMenu, Set<ResourceLocation>> POLICIES = new WeakHashMap<>();
 
-    /** Mutable snapshot retained for callers of the original API. */
     public static Set<ResourceLocation> blocked(ServerPlayer player) { return RestrictionsData.getRegistry().recipes().snapshot(player); }
 
-    /** Internal read-only policy; unchanged derived ID sets are shared across refresh consumers. */
     public static Set<ResourceLocation> policy(ServerPlayer player) { return RestrictionsData.getRegistry().recipes().policy(player); }
 
     public static boolean blocked(ServerPlayer player, ResourceLocation id) { return RestrictionsData.getRegistry().recipes().blocked(player, id); }
@@ -101,7 +99,8 @@ public final class RecipeStages {
 
     @SubscribeEvent
     public static void stopped(ServerStoppedEvent event) {
-        POLICIES.clear(); RestrictionsData.getRegistry().recipes().clearPlayers();
+        POLICIES.clear();
+        RestrictionsData.getRegistry().recipes().clearPlayers();
     }
 
     private RecipeStages() {}

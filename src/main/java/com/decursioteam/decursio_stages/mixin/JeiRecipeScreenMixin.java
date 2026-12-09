@@ -16,7 +16,6 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 import java.util.List;
 
-/** Re-run the current search so cached open layouts cannot retain a newly hidden recipe. */
 @Pseudo
 @Mixin(targets = "mezz.jei.gui.recipes.RecipesGui", remap = false)
 public abstract class JeiRecipeScreenMixin implements RecipeScreenRefresh {

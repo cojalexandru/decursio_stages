@@ -47,5 +47,6 @@ public abstract class StonecuttingRecipeMixin implements WorkstationRefresh {
         }
     }
 
-    @Override public void decstages$refresh() { setupResultSlot(); }
+    @Override
+    public void decstages$refresh() { setupResultSlot(); }
 }

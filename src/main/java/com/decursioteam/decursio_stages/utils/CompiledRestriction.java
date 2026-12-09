@@ -9,24 +9,28 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import java.util.*;
 
-/** Immutable indices for one parsed rule. Stack contents and tag membership remain live. */
 public final class CompiledRestriction {
     public static final CompiledRestriction EMPTY = new CompiledRestriction(RestrictionCodec.DEFAULT);
     public final Set<ItemRestriction> items;
     public final Set<ItemExclusion> exceptions;
     public final Set<ResourceLocation> tags;
-    public final Set<String> mods, containers;
+    public final Set<String> mods;
+    public final Set<String> containers;
     public final Set<FluidRestriction> fluids;
     public final Set<DimensionRestriction> dimensions;
     private final Map<ResourceLocation, List<ItemRestriction>> itemsById;
     private final Map<ResourceLocation, List<ItemExclusion>> exceptionsById;
     private final Set<String> exceptionMods;
-    private final List<TagKey<Item>> itemTags, exceptionTags;
+    private final List<TagKey<Item>> itemTags;
+    private final List<TagKey<Item>> exceptionTags;
 
     public CompiledRestriction(RestrictionCodec data) {
-        items = Set.copyOf(data.getItemList()); exceptions = Set.copyOf(data.getExceptionList());
-        tags = Set.copyOf(data.getTagList()); mods = Set.copyOf(data.getModList());
-        fluids = Set.copyOf(data.getFluidList()); dimensions = Set.copyOf(data.getDimensionList());
+        items = Set.copyOf(data.getItemList());
+        exceptions = Set.copyOf(data.getExceptionList());
+        tags = Set.copyOf(data.getTagList());
+        mods = Set.copyOf(data.getModList());
+        fluids = Set.copyOf(data.getFluidList());
+        dimensions = Set.copyOf(data.getDimensionList());
         containers = Set.copyOf(data.getContainerList());
         Map<ResourceLocation, List<ItemRestriction>> indexedItems = new HashMap<>();
         for (var rule : items) indexedItems.computeIfAbsent(rule.getResourceLocation(), id -> new ArrayList<>()).add(rule);

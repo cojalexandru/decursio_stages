@@ -1,6 +1,7 @@
 package com.decursioteam.decursio_stages;
 
 import com.decursioteam.decursio_stages.commands.DecStagesCommands;
+import com.decursioteam.decursio_stages.compat.curios.CuriosCompatibility;
 import com.decursioteam.decursio_stages.config.CommonConfig;
 import com.decursioteam.decursio_stages.events.*;
 import com.decursioteam.decursio_stages.network.RestrictionEditorServer;
@@ -20,6 +21,9 @@ import net.minecraftforge.fml.loading.FMLPaths;
 import net.minecraftforge.network.NetworkDirection;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
+import com.decursioteam.decursio_stages.client.ClientRecipeVisibility;
+import com.decursioteam.decursio_stages.client.ClientRestrictionSync;
+import com.decursioteam.decursio_stages.client.screens.RestrictEditorClient;
 
 import static com.decursioteam.decursio_stages.DecursioStages.MOD_ID;
 
@@ -47,7 +51,7 @@ public class DecursioStages {
                 (message, context) -> {
                     if (context.get().getDirection() != NetworkDirection.PLAY_TO_CLIENT) return;
                     DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> () ->
-                            com.decursioteam.decursio_stages.client.screens.RestrictEditorClient.open(message));
+                            RestrictEditorClient.open(message));
                 });
 
         NETWORK.registerEnqueuedMessage(EditRestrictionMessage.class,
@@ -64,7 +68,7 @@ public class DecursioStages {
                 (message, context) -> {
                     if (context.get().getDirection() != NetworkDirection.PLAY_TO_CLIENT) return;
                     DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> () ->
-                            com.decursioteam.decursio_stages.client.ClientRestrictionSync.apply(message));
+                            ClientRestrictionSync.apply(message));
                 });
 
         NETWORK.registerEnqueuedMessage(RequestRestrictionsMessage.class,
@@ -82,7 +86,7 @@ public class DecursioStages {
                 (message, context) -> {
                     if (context.get().getDirection() != NetworkDirection.PLAY_TO_CLIENT) return;
                     DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> () ->
-                            com.decursioteam.decursio_stages.client.ClientRecipeVisibility.apply(message));
+                            ClientRecipeVisibility.apply(message));
                 });
 
         DecStagesCommands.init();
@@ -94,6 +98,7 @@ public class DecursioStages {
         MinecraftForge.EVENT_BUS.register(new ItemEvents());
         MinecraftForge.EVENT_BUS.register(new BlockEvents());
         MinecraftForge.EVENT_BUS.register(new ContainerEvents());
+        CuriosCompatibility.register();
         MinecraftForge.EVENT_BUS.register(new MobEvents());
         MinecraftForge.EVENT_BUS.register(new StructureEvents());
         MinecraftForge.EVENT_BUS.register(new DimensionEvents());

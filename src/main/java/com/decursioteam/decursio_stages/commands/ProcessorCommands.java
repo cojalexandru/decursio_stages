@@ -23,7 +23,6 @@ import net.minecraftforge.common.util.FakePlayer;
 
 import java.util.UUID;
 
-/** Loaded blocks only, in the command source's dimension; all operations require operator permission. */
 final class ProcessorCommands {
     private static final SimpleCommandExceptionType NOT_PROCESSOR = new SimpleCommandExceptionType(Component.literal(
             "Target is not a supported recipe processor. Choose a furnace, smoker, blast furnace or campfire."));

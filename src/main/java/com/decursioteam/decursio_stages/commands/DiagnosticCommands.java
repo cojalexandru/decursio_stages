@@ -25,7 +25,6 @@ import net.minecraft.world.item.ItemStack;
 
 import java.util.*;
 
-/** Operator-only, read-only reports, paged in chat with per-requester snapshots. */
 final class DiagnosticCommands {
     private static final int PAGE_SIZE = 10;
     private static final Map<String, Report> REPORTS = new LinkedHashMap<>();
@@ -133,10 +132,14 @@ final class DiagnosticCommands {
         Report report = REPORTS.get(key(source));
         if (report == null || System.nanoTime() - report.created() > 300_000_000_000L) {
             REPORTS.remove(key(source));
-            source.sendFailure(Component.literal("No current report, or it expired. Run /decstages diagnose for help.")); return 0;
+            source.sendFailure(Component.literal("No current report, or it expired. Run /decstages diagnose for help."));
+            return 0;
         }
         int pages = Math.max(1, (report.lines().size() + PAGE_SIZE - 1) / PAGE_SIZE);
-        if (page > pages) { source.sendFailure(Component.literal("Page out of range: 1-" + pages)); return 0; }
+        if (page > pages) {
+            source.sendFailure(Component.literal("Page out of range: 1-" + pages));
+            return 0;
+        }
         source.sendSuccess(() -> Component.literal(report.title() + " | Page " + page + "/" + pages).withStyle(ChatFormatting.GOLD), false);
         int first = (page - 1) * PAGE_SIZE;
         for (int i = first; i < Math.min(first + PAGE_SIZE, report.lines().size()); i++) {

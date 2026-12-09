@@ -19,7 +19,6 @@ public final class RestrictionsEventJS extends EventJS {
         return builder;
     }
 
-    /** Full restriction JSON, with the same schema as a config restriction file. */
     public void custom(String name, JsonObject json) {
         checkName(name);
         if (definitions.containsKey(name)) throw new IllegalArgumentException("Duplicate script restriction: " + name);

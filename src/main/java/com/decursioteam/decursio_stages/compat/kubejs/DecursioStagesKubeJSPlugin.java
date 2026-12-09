@@ -21,11 +21,15 @@ public final class DecursioStagesKubeJSPlugin extends KubeJSPlugin {
     public static final EventHandler REMOVED = GROUP.server("stageRemoved", () -> StageEventJS.class);
     public static final EventHandler CLEARED = GROUP.server("stagesCleared", () -> StageEventJS.class);
 
-    @Override public void registerEvents() { GROUP.register(); }
-    @Override public void registerBindings(BindingsEvent event) {
+    @Override
+    public void registerEvents() { GROUP.register(); }
+    @Override
+    public void registerBindings(BindingsEvent event) {
         if (event.getType() == ScriptType.SERVER) event.add("DecursioStages", StageBindings.class);
     }
-    @Override public void init() {
+
+    @Override
+    public void init() {
         MinecraftForge.EVENT_BUS.addListener(this::adding);
         MinecraftForge.EVENT_BUS.addListener(this::added);
         MinecraftForge.EVENT_BUS.addListener(this::removing);
@@ -33,7 +37,9 @@ public final class DecursioStagesKubeJSPlugin extends KubeJSPlugin {
         MinecraftForge.EVENT_BUS.addListener(this::cleared);
         MinecraftForge.EVENT_BUS.addListener(this::stopped);
     }
-    @Override public void onServerReload() {
+
+    @Override
+    public void onServerReload() {
         var event = new RestrictionsEventJS();
         boolean[] failed = {false};
         RESTRICTIONS.post(ScriptType.SERVER, event, (e, handler, error) -> {
@@ -50,20 +56,25 @@ public final class DecursioStagesKubeJSPlugin extends KubeJSPlugin {
             ScriptType.SERVER.console.error("Keeping previous Decursio Stages script restrictions", error);
         }
     }
+
     private void adding(UpdateStageEvent.Add event) {
         if (event.getEntity() instanceof ServerPlayer player &&
                 ADDING.post(new StageEventJS(player, event.getStageName())).interruptFalse()) event.setCanceled(true);
     }
+
     private void added(UpdateStageEvent.Added event) {
         if (event.getEntity() instanceof ServerPlayer player) ADDED.post(new StageEventJS(player, event.getStageName()));
     }
+
     private void removing(UpdateStageEvent.Remove event) {
         if (event.getEntity() instanceof ServerPlayer player &&
                 REMOVING.post(new StageEventJS(player, event.getStageName())).interruptFalse()) event.setCanceled(true);
     }
+
     private void removed(UpdateStageEvent.Removed event) {
         if (event.getEntity() instanceof ServerPlayer player) REMOVED.post(new StageEventJS(player, event.getStageName()));
     }
+
     private void cleared(UpdateStageEvent.Cleared event) {
         if (event.getEntity() instanceof ServerPlayer player) CLEARED.post(new StageEventJS(player, ""));
     }

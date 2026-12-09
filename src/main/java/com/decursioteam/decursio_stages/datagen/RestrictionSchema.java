@@ -5,8 +5,8 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.MobCategory;
 import net.minecraft.world.entity.MobSpawnType;
 import java.util.*;
+import java.util.stream.Collectors;
 
-/** Reject explicitly malformed fields before legacy codecs can silently substitute defaults. */
 public final class RestrictionSchema {
     private RestrictionSchema() {}
     private static final Map<String, String> DATA = Map.ofEntries(
@@ -20,10 +20,12 @@ public final class RestrictionSchema {
     static {
         for (String key : List.of("hideInJEI_REI", "canPickupItems", "dropItemsFromInventory", "dropArmorFromInventory",
                 "canUseItems", "canRightClickBlocks", "canBreakBlocks", "containerListWhitelist", "applyToFakePlayers")) SETTINGS.put(key, "bool");
-        SETTINGS.put("advancedTooltips", "text"); SETTINGS.put("itemsTitle", "text"); SETTINGS.put("itemsPickupDelay", "int");
+        SETTINGS.put("advancedTooltips", "text");
+        SETTINGS.put("itemsTitle", "text");
+        SETTINGS.put("itemsPickupDelay", "int");
     }
     private static final Map<String, Map<String, String>> OBJECTS = Map.ofEntries(
-            Map.entry("recipeSelector", Map.of("recipe", "id", "mod", "text", "tag", "id")),
+            Map.entry("recipeSelector", Map.of("recipe", "id", "mod", "text", "tag", "id", "output", "id", "type", "id")),
             Map.entry("item", Map.of("item", "id!", "nbt", "object")),
             Map.entry("fluid", Map.of("fluid", "id", "tag", "id", "mod", "text")),
             Map.entry("exception", Map.of("item", "id", "tag", "id", "mod", "text", "fluid", "id", "fluidTag", "id", "fluidMod", "text", "nbt", "object")),
@@ -43,16 +45,21 @@ public final class RestrictionSchema {
         if (json.getAsJsonObject("Restriction Data").get("stage").getAsString().isBlank()) fail("Restriction Data.stage", "must not be blank");
         if (json.has("Settings")) object(json.get("Settings"), SETTINGS, "Settings");
     }
+
     private static void object(JsonElement value, Map<String, String> fields, String path) {
         if (value == null || !value.isJsonObject()) fail(path, "expected an object");
         JsonObject object = value.getAsJsonObject();
         fields.forEach((key, type) -> {
             boolean required = type.endsWith("!");
-            if (!object.has(key)) { if (required) fail(path + "." + key, "required field is missing"); return; }
+            if (!object.has(key)) {
+                if (required) fail(path + "." + key, "required field is missing");
+                return;
+            }
             check(object.get(key), required ? type.substring(0, type.length() - 1) : type, path + "." + key);
             semanticValue(key, object.get(key), path + "." + key);
         });
     }
+
     private static void check(JsonElement value, String type, String path) {
         if (type.endsWith("[]")) {
             if (!value.isJsonArray()) fail(path, "expected a list");
@@ -87,12 +94,17 @@ public final class RestrictionSchema {
             }
         }
     }
-    /** Shared entry point for individual GUI fields and lists, using the same server schema. */
     public static void validateField(String key, JsonElement value, boolean required, String path) {
-        if (value == null) { if (required) fail(path, "required field is missing"); return; }
+        if (value == null) {
+            if (required) fail(path, "required field is missing");
+            return;
+        }
         String type = DATA.get(key);
         if (type == null) type = SETTINGS.get(key);
-        if (type == null) for (var fields : OBJECTS.values()) if (fields.containsKey(key)) { type = fields.get(key); break; }
+        if (type == null) for (var fields : OBJECTS.values()) if (fields.containsKey(key)) {
+            type = fields.get(key);
+            break;
+        }
         if (type == null) throw new IllegalArgumentException("Unknown field: " + key);
         if (type.endsWith("!")) type = type.substring(0, type.length() - 1);
         check(value, type, path);
@@ -113,7 +125,7 @@ public final class RestrictionSchema {
             case "advancedTooltips" -> choice(value, path, Set.of("ALWAYS", "ADVANCED", "NONE"), false);
             case "whitelist_blacklist" -> choice(value, path, Set.of("BLACKLIST", "WHITELIST"), false);
             case "slot" -> choice(value, path, Set.of("MAINHAND", "OFFHAND", "HEAD", "CHEST", "LEGS", "FEET"), true);
-            case "mobCategory" -> choice(value, path, Arrays.stream(MobCategory.values()).map(MobCategory::getName).collect(java.util.stream.Collectors.toSet()), false);
+            case "mobCategory" -> choice(value, path, Arrays.stream(MobCategory.values()).map(MobCategory::getName).collect(Collectors.toSet()), false);
             case "spawnType" -> {
                 if (value.getAsJsonArray().isEmpty()) fail(path, "select at least one spawn reason");
                 for (var reason : value.getAsJsonArray()) {
@@ -132,8 +144,8 @@ public final class RestrictionSchema {
     }
 
     private static void semanticObject(String type, JsonObject value, String path) {
-        if (type.equals("recipeSelector") && List.of("recipe", "mod", "tag").stream().filter(value::has).count() != 1)
-            fail(path, "choose exactly one recipe ID, mod ID, or output item tag");
+        if (type.equals("recipeSelector") && List.of("recipe", "mod", "tag").stream().filter(value::has).count() + (value.has("output") || value.has("type") ? 1 : 0) != 1)
+            fail(path, "choose exactly one recipe ID, mod ID, output item tag, or output/type filter");
         if (type.equals("mob")) {
             if (List.of("entityID", "entityModID", "entityTag", "mobCategory").stream().noneMatch(value::has)) fail(path, "choose at least one mob filter");
             if (value.has("minLight") && value.has("maxLight") && value.get("minLight").getAsInt() > value.get("maxLight").getAsInt()) fail(path, "minimum light exceeds maximum light");
@@ -147,6 +159,7 @@ public final class RestrictionSchema {
         String text = value.getAsString();
         if (!choices.contains(uppercase ? text.toUpperCase(Locale.ROOT) : text)) fail(path, "unsupported value: " + text);
     }
+
     private static void range(JsonElement value, String path, int min, int max) {
         int number = value.getAsInt();
         if (number < min || number > max) fail(path, "expected a whole number from " + min + " to " + max);

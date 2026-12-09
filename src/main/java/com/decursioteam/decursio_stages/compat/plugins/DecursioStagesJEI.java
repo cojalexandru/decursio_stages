@@ -75,8 +75,10 @@ public class DecursioStagesJEI implements IModPlugin {
                         catalogRevision = -1;
                     }
                 }
-                @Override public <V> void onIngredientsAdded(IIngredientHelper<V> helper, Collection<ITypedIngredient<V>> values) { changed(); }
-                @Override public <V> void onIngredientsRemoved(IIngredientHelper<V> helper, Collection<ITypedIngredient<V>> values) { changed(); }
+                @Override
+                public <V> void onIngredientsAdded(IIngredientHelper<V> helper, Collection<ITypedIngredient<V>> values) { changed(); }
+                @Override
+                public <V> void onIngredientsRemoved(IIngredientHelper<V> helper, Collection<ITypedIngredient<V>> values) { changed(); }
             });
         }
     }
@@ -162,14 +164,17 @@ public class DecursioStagesJEI implements IModPlugin {
                     return List.of();
                 }
                 return List.of(new Target<>() {
-                    @Override public Rect2i getArea() { return screen.dropBounds(); }
-                    @Override public void accept(I value) {
+                    @Override
+                    public Rect2i getArea() { return screen.dropBounds(); }
+                    @Override
+                    public void accept(I value) {
                         if (value instanceof ItemStack stack) screen.acceptItem(stack);
                         else if (value instanceof FluidStack fluid) screen.acceptFluid(fluid.getFluid());
                     }
                 });
             }
-            @Override public void onComplete() {}
+            @Override
+            public void onComplete() {}
         });
     }
 }

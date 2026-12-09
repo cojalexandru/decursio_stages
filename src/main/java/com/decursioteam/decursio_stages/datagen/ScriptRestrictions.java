@@ -4,7 +4,6 @@ import com.google.gson.JsonObject;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
-/** A complete replacement on each successful script reload; never writes config files. */
 public final class ScriptRestrictions {
     private static volatile Map<String, JsonObject> definitions = Map.of();
 

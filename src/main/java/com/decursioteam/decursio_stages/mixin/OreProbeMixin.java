@@ -20,7 +20,6 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 import java.util.function.Supplier;
 
-/** Apply the requesting player's disguise before TOP's normal, extended and debug providers run. */
 @Pseudo
 @Mixin(targets = "mcjty.theoneprobe.network.PacketGetInfo", remap = false)
 public abstract class OreProbeMixin {

@@ -18,7 +18,6 @@ import net.minecraftforge.common.util.FakePlayer;
 
 import java.util.*;
 
-/** Read-only processor diagnostics aligned with runtime enforcement. */
 public final class ProcessorInspector {
     private ProcessorInspector() {}
 
@@ -49,11 +48,17 @@ public final class ProcessorInspector {
         var context = RecipeRestrictionIndex.displayContext(level.getServer());
         for (var id : ids) {
             var recipe = level.getServer().getRecipeManager().byKey(id);
-            if (recipe.isEmpty()) { lines.add("ERROR unknown recipe: " + id); continue; }
+            if (recipe.isEmpty()) {
+                lines.add("ERROR unknown recipe: " + id);
+                continue;
+            }
             boolean compatible = recipe.get().getType() == type(entity);
             lines.add("Recipe: " + id + " | compatible type=" + compatible + " | matches inputs="
                     + candidates.stream().anyMatch(candidate -> candidate.getId().equals(id)));
-            if (!compatible) { lines.add("Not executed by this processor type."); continue; }
+            if (!compatible) {
+                lines.add("Not executed by this processor type.");
+                continue;
+            }
             boolean blocked = false;
             var resolved = recipe.get();
             for (var entry : RestrictionsData.getRegistry().getRestrictions().entrySet()) {

@@ -45,7 +45,6 @@ public class ResourceUtil {
         return false;
     }
 
-    /** Read-only collection views, rebuilt together with the restriction registry. */
     public static Set<String> getMods(String restriction) {
         return RestrictionsData.getRegistry().compiled(restriction).mods;
     }

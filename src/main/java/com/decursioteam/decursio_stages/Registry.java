@@ -7,6 +7,8 @@ import net.minecraftforge.fml.loading.FMLPaths;
 import java.nio.file.Path;
 import java.util.HashSet;
 import java.util.Set;
+import com.decursioteam.decursio_stages.datagen.RestrictionLoader;
+import com.decursioteam.decursio_stages.network.RestrictionSync;
 
 public class Registry {
 
@@ -20,11 +22,11 @@ public class Registry {
     }
 
     public static void registerRestrictionsList() {
-        com.decursioteam.decursio_stages.network.RestrictionSync.broadcast();
+        RestrictionSync.broadcast();
     }
 
     public static boolean setupRestrictions() {
         Path directory = FMLPaths.CONFIGDIR.get().resolve(DecursioStages.MOD_ID).resolve("restrictions");
-        return com.decursioteam.decursio_stages.datagen.RestrictionLoader.reload(directory);
+        return RestrictionLoader.reload(directory);
     }
 }

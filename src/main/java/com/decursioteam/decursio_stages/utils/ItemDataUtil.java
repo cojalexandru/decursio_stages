@@ -20,6 +20,6 @@ public final class ItemDataUtil {
     }
 
     public static void applyPreview(ItemStack stack, CompoundTag nbt) {
-        if (nbt != null) stack.setTag(nbt.copy());
+        apply(stack, nbt);
     }
 }

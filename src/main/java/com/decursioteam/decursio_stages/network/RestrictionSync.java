@@ -30,11 +30,14 @@ public final class RestrictionSync {
         var current = registry.getRawRestrictions();
         Map<String, JsonObject> changed = new LinkedHashMap<>();
         current.forEach((id, json) -> { if (!json.equals(published.get(id))) changed.put(id, json); });
-        Set<String> removed = new HashSet<>(published.keySet()); removed.removeAll(current.keySet());
+        Set<String> removed = new HashSet<>(published.keySet());
+        removed.removeAll(current.keySet());
         if (!changed.isEmpty() || !removed.isEmpty()) {
             var delta = new SyncRestrictionsMessage(revision, ++revision, false, changed, removed);
-            Map<String, JsonObject> copy = new LinkedHashMap<>(); current.forEach((id, json) -> copy.put(id, json.deepCopy()));
-            published = Collections.unmodifiableMap(copy); snapshot = null;
+            Map<String, JsonObject> copy = new LinkedHashMap<>();
+            current.forEach((id, json) -> copy.put(id, json.deepCopy()));
+            published = Collections.unmodifiableMap(copy);
+            snapshot = null;
             var server = ServerLifecycleHooks.getCurrentServer();
             if (server != null) for (var player : server.getPlayerList().getPlayers())
                 if (initialized.contains(player.getUUID())) DecursioStages.NETWORK.sendToPlayer(player, delta);
@@ -53,7 +56,10 @@ public final class RestrictionSync {
     public static void recover(ServerPlayer player) {
         long tick = player.server.getTickCount();
         Long previous = lastRecovery.get(player.getUUID());
-        if (previous != null && tick - previous < 20) { deferredRecovery.add(player.getUUID()); return; }
+        if (previous != null && tick - previous < 20) {
+            deferredRecovery.add(player.getUUID());
+            return;
+        }
         lastRecovery.put(player.getUUID(), tick);
         sendSnapshot(player);
     }
@@ -89,8 +95,14 @@ public final class RestrictionSync {
 
     @SubscribeEvent
     public static void stopped(ServerStoppedEvent event) {
-        pending = false; revision = 0; dataRevision = -1; published = Map.of();
-        snapshot = null; initialized.clear(); lastRecovery.clear(); deferredRecovery.clear();
+        pending = false;
+        revision = 0;
+        dataRevision = -1;
+        published = Map.of();
+        snapshot = null;
+        initialized.clear();
+        lastRecovery.clear();
+        deferredRecovery.clear();
     }
 
     public static void broadcast() {

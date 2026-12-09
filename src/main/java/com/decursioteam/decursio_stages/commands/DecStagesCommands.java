@@ -44,6 +44,8 @@ import java.util.Arrays;
 import java.util.HashSet;
 import java.util.Objects;
 import java.util.Set;
+import java.util.function.BiConsumer;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 public class DecStagesCommands {
@@ -153,37 +155,56 @@ public class DecStagesCommands {
     }
 
     private static int listStages(CommandContext<CommandSourceStack> ctx) {
-        ctx.getSource().sendSuccess(() -> Component.translatable("decursio_stages.commands.liststages", StagesHandler.getStages()), true);
+        ctx.getSource().sendSuccess(() -> Component.translatable("decursio_stages.commands.liststages", StagesHandler.getStages().toString()), true);
         return 0;
     }
 
     private static int addStage(CommandContext<CommandSourceStack> ctx, boolean silent) throws CommandSyntaxException {
+        return modifyStage(ctx, silent, true);
+    }
+
+    private static int removeStage(CommandContext<CommandSourceStack> ctx, boolean silent) throws CommandSyntaxException {
+        return modifyStage(ctx, silent, false);
+    }
+
+    private static boolean shouldNotify(CommandContext<CommandSourceStack> ctx, boolean silent) {
+        return !silent || !BoolArgumentType.getBool(ctx, "silent");
+    }
+
+    private static int modifyStage(CommandContext<CommandSourceStack> ctx, boolean silent, boolean add) throws CommandSyntaxException {
         final String stage = StageArgumentType.getStage(ctx, "stage");
+        final String key = add ? "addstage" : "removestage";
+        final String pluralKey = add ? "addstages" : "removestages";
         for (final ServerPlayer player : EntityArgument.getPlayers(ctx, "targets")) {
             if (stage.contains(",")) {
                 Set<String> stages = Arrays.stream(stage.split(",")).collect(Collectors.toSet());
                 for (String s : stages) {
-                    if (!StageUtil.hasStage(player, s)) StageUtil.addStage(player, s);
+                    if (StageUtil.hasStage(player, s) != add) {
+                        if (add) StageUtil.addStage(player, s);
+                        else StageUtil.removeStage(player, s);
+                    }
                 }
-                if (!silent || !BoolArgumentType.getBool(ctx, "silent")) {
-                    ctx.getSource().sendSuccess(() -> Component.translatable("decursio_stages.commands.addstages.success.target", stages), true);
+                if (shouldNotify(ctx, silent)) {
+                    ctx.getSource().sendSuccess(() -> Component.translatable("decursio_stages.commands." + pluralKey + ".success.target", stages), true);
                     if (player != ctx.getSource().getEntity()) {
-                        ctx.getSource().sendSuccess(() -> Component.translatable("decursio_stages.commands.addstages.success.sender", player.getDisplayName(), stages), true);
+                        ctx.getSource().sendSuccess(() -> Component.translatable("decursio_stages.commands." + pluralKey + ".success.sender", player.getDisplayName(), stages), true);
                     }
                 }
             } else {
-                if (!StageUtil.hasStage(player, stage)) StageUtil.addStage(player, stage);
-                else if (!silent || !BoolArgumentType.getBool(ctx, "silent")) {
-                    ctx.getSource().sendFailure(Component.translatable("decursio_stages.commands.addstage.failure.target", stage));
+                if (StageUtil.hasStage(player, stage) != add) {
+                    if (add) StageUtil.addStage(player, stage);
+                    else StageUtil.removeStage(player, stage);
+                } else if (shouldNotify(ctx, silent)) {
+                    ctx.getSource().sendFailure(Component.translatable("decursio_stages.commands." + key + ".failure.target", stage));
                     if (player != ctx.getSource().getEntity()) {
-                        ctx.getSource().sendFailure(Component.translatable("decursio_stages.commands.addstage.failure.sender", player.getDisplayName(), stage));
+                        ctx.getSource().sendFailure(Component.translatable("decursio_stages.commands." + key + ".failure.sender", player.getDisplayName(), stage));
                     }
                     return 0;
                 }
-                if (!silent || !BoolArgumentType.getBool(ctx, "silent")) {
-                    ctx.getSource().sendSuccess(() -> Component.translatable("decursio_stages.commands.addstage.success.target", stage), true);
+                if (shouldNotify(ctx, silent)) {
+                    ctx.getSource().sendSuccess(() -> Component.translatable("decursio_stages.commands." + key + ".success.target", stage), true);
                     if (player != ctx.getSource().getEntity()) {
-                        ctx.getSource().sendSuccess(() -> Component.translatable("decursio_stages.commands.addstage.success.sender", player.getDisplayName(), stage), true);
+                        ctx.getSource().sendSuccess(() -> Component.translatable("decursio_stages.commands." + key + ".success.sender", player.getDisplayName(), stage), true);
                     }
                 }
             }
@@ -191,49 +212,20 @@ public class DecStagesCommands {
         return 0;
     }
 
-    private static int removeStage(CommandContext<CommandSourceStack> ctx, boolean silent) throws CommandSyntaxException {
-        final String stage = StageArgumentType.getStage(ctx, "stage");
-        for (final ServerPlayer player : EntityArgument.getPlayers(ctx, "targets")) {
-            if (stage.contains(",")) {
-                Set<String> stages = Arrays.stream(stage.split(",")).collect(Collectors.toSet());
-                for (String s : stages) {
-                    if (StageUtil.hasStage(player, s)) StageUtil.removeStage(player, s);
-                }
-                if (!silent || !BoolArgumentType.getBool(ctx, "silent")) {
-                    ctx.getSource().sendSuccess(() -> Component.translatable("decursio_stages.commands.removestages.success.target", stages), true);
-                    if (player != ctx.getSource().getEntity()) {
-                        ctx.getSource().sendSuccess(() -> Component.translatable("decursio_stages.commands.removestages.success.sender", player.getDisplayName(), stages), true);
-                    }
-                }
-            } else {
-                if (StageUtil.hasStage(player, stage)) StageUtil.removeStage(player, stage);
-                else if (!silent || !BoolArgumentType.getBool(ctx, "silent")) {
-                    ctx.getSource().sendFailure(Component.translatable("decursio_stages.commands.removestage.failure.target", stage));
-                    if (player != ctx.getSource().getEntity()) {
-                        ctx.getSource().sendFailure(Component.translatable("decursio_stages.commands.removestage.failure.sender", player.getDisplayName(), stage));
-                    }
-                    return 0;
-                }
-                if (!silent || !BoolArgumentType.getBool(ctx, "silent")) {
-                    ctx.getSource().sendSuccess(() -> Component.translatable("decursio_stages.commands.removestage.success.target", stage), true);
-                    if (player != ctx.getSource().getEntity()) {
-                        ctx.getSource().sendSuccess(() -> Component.translatable("decursio_stages.commands.removestage.success.sender", player.getDisplayName(), stage), true);
-                    }
-                }
+    private static int forTargetPlayers(CommandContext<CommandSourceStack> ctx, boolean hasPlayer,
+                                        BiConsumer<CommandContext<CommandSourceStack>, ServerPlayer> action) throws CommandSyntaxException {
+        if (hasPlayer) {
+            for (final ServerPlayer player : EntityArgument.getPlayers(ctx, "targets")) {
+                action.accept(ctx, player);
             }
+        } else {
+            action.accept(ctx, ctx.getSource().getPlayerOrException());
         }
         return 0;
     }
 
     private static int getPlayerStages(CommandContext<CommandSourceStack> ctx, boolean hasPlayer) throws CommandSyntaxException {
-        if (hasPlayer) {
-            for (final ServerPlayer player : EntityArgument.getPlayers(ctx, "targets")) {
-                getPlayerStages(ctx, player);
-            }
-        } else {
-            getPlayerStages(ctx, ctx.getSource().getPlayerOrException());
-        }
-        return 0;
+        return forTargetPlayers(ctx, hasPlayer, DecStagesCommands::getPlayerStages);
     }
 
     private static void getPlayerStages(CommandContext<CommandSourceStack> ctx, ServerPlayer player) {
@@ -243,10 +235,7 @@ public class DecStagesCommands {
     }
 
     private static int giveStages(CommandContext<CommandSourceStack> ctx, boolean hasPlayer) throws CommandSyntaxException {
-        if (hasPlayer)
-            for (final ServerPlayer player : EntityArgument.getPlayers(ctx, "targets")) giveStages(ctx, player);
-        else giveStages(ctx, ctx.getSource().getPlayerOrException());
-        return 0;
+        return forTargetPlayers(ctx, hasPlayer, DecStagesCommands::giveStages);
     }
 
     private static void giveStages(CommandContext<CommandSourceStack> ctx, ServerPlayer player) {
@@ -256,9 +245,7 @@ public class DecStagesCommands {
     }
 
     private static int clearStages(CommandContext<CommandSourceStack> ctx, boolean hasPlayer) throws CommandSyntaxException {
-        if (hasPlayer) for (final ServerPlayer player : EntityArgument.getPlayers(ctx, "targets")) clearStages(ctx, player);
-        else clearStages(ctx, ctx.getSource().getPlayerOrException());
-        return 0;
+        return forTargetPlayers(ctx, hasPlayer, DecStagesCommands::clearStages);
     }
 
     private static void clearStages(CommandContext<CommandSourceStack> ctx, ServerPlayer player) {

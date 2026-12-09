@@ -17,7 +17,8 @@ public class RestrictionArgumentType implements ArgumentType<String> {
     private Set<String> KNOWN_RESTRICTIONS = null;
 
     public RestrictionArgumentType() {
-        KNOWN_RESTRICTIONS = RestrictionsData.getRegistry().getRestrictions().keySet();;
+        KNOWN_RESTRICTIONS = RestrictionsData.getRegistry().getRestrictions().keySet();
+        ;
     }
 
     @Override

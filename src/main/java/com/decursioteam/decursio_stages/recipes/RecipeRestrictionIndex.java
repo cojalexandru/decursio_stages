@@ -5,6 +5,7 @@ import com.decursioteam.decursio_stages.restrictions.RecipeSelector;
 import com.decursioteam.decursio_stages.utils.StageUtil;
 import it.unimi.dsi.fastutil.objects.Object2IntOpenHashMap;
 import net.minecraft.core.RegistryAccess;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
@@ -18,7 +19,6 @@ import net.minecraftforge.common.util.FakePlayer;
 import javax.annotation.Nullable;
 import java.util.*;
 
-/** Compiled with a registry snapshot and resolved lazily against the active server RecipeManager. */
 public final class RecipeRestrictionIndex {
     public static final RecipeRestrictionIndex EMPTY = new RecipeRestrictionIndex(List.of());
 
@@ -32,11 +32,16 @@ public final class RecipeRestrictionIndex {
             List<TagKey<Item>> tagIncludes,
             Set<ResourceLocation> exactExceptions,
             Set<String> modExceptions,
-            List<TagKey<Item>> tagExceptions
+            List<TagKey<Item>> tagExceptions,
+            List<RecipeSelector> filteredIncludes, List<RecipeSelector> filteredExceptions
     ) {
         boolean hasDynamicIncludes() { return !modIncludes.isEmpty() || !tagIncludes.isEmpty(); }
         boolean hasDynamicExceptions() { return !modExceptions.isEmpty() || !tagExceptions.isEmpty(); }
-        boolean usesTags() { return !tagIncludes.isEmpty() || !tagExceptions.isEmpty(); }
+        boolean needsOutputs() {
+            return !tagIncludes.isEmpty() || !tagExceptions.isEmpty()
+                    || filteredIncludes.stream().anyMatch(s -> s.output().isPresent())
+                    || filteredExceptions.stream().anyMatch(s -> s.output().isPresent());
+        }
     }
 
     private static final class Policy {
@@ -46,16 +51,15 @@ public final class RecipeRestrictionIndex {
     }
 
     private final List<RuleDef> definitions;
-    private final boolean usesTags;
+    private final boolean needsOutputs;
     private volatile @Nullable Collection<Recipe<?>> compiledRecipes;
     private List<Rule> rules = List.of();
     private Map<ResourceLocation, List<Rule>> byRecipe = Map.of();
-    // Values retain neither the player nor the registry, so disconnected player keys can be collected.
     private final Map<ServerPlayer, Policy> policies = new WeakHashMap<>();
 
     public RecipeRestrictionIndex(Collection<Restrictions> definitions) {
         List<RuleDef> defs = new ArrayList<>();
-        boolean anyTags = false;
+        boolean anyOutputs = false;
         for (var definition : definitions) {
             var data = definition.getData();
             if (data.getRecipeList().isEmpty()) continue;
@@ -82,13 +86,14 @@ public final class RecipeRestrictionIndex {
                     data.getStage(),
                     definition.getSettingsCodec().getApplyToFakePlayers(),
                     Set.copyOf(exactIn), Set.copyOf(modIn), List.copyOf(tagIn),
-                    Set.copyOf(exactEx), Set.copyOf(modEx), List.copyOf(tagEx)
+                    Set.copyOf(exactEx), Set.copyOf(modEx), List.copyOf(tagEx),
+                    outputOrType(data.getRecipeList()), outputOrType(data.getRecipeExceptionList())
             );
-            anyTags |= def.usesTags();
+            anyOutputs |= def.needsOutputs();
             defs.add(def);
         }
         this.definitions = List.copyOf(defs);
-        this.usesTags = anyTags;
+        this.needsOutputs = anyOutputs;
     }
 
     public static RegistryAccess displayContext(MinecraftServer server) {
@@ -100,13 +105,18 @@ public final class RecipeRestrictionIndex {
         return result.isEmpty() ? List.of() : List.of(result);
     }
 
+    private static List<RecipeSelector> outputOrType(List<RecipeSelector> selectors) {
+        return selectors.stream().filter(s -> s.output().isPresent() || s.type().isPresent()).toList();
+    }
+
     public static List<RecipeSelector> matchingSelectors(Collection<RecipeSelector> selectors, ResourceLocation id,
             @Nullable Recipe<?> recipe, @Nullable RegistryAccess registries) {
         if (selectors.isEmpty()) return List.of();
         List<ItemStack> stacks = recipe != null && registries != null ? outputs(recipe, registries) : List.of();
+        ResourceLocation type = recipe == null ? null : BuiltInRegistries.RECIPE_TYPE.getKey(recipe.getType());
         List<RecipeSelector> matches = new ArrayList<>();
         for (RecipeSelector selector : selectors) {
-            if (selector.matches(id, stacks)) matches.add(selector);
+            if (selector.matches(id, type, stacks)) matches.add(selector);
         }
         return matches;
     }
@@ -114,12 +124,13 @@ public final class RecipeRestrictionIndex {
     public static boolean matchesAny(Collection<RecipeSelector> selectors, ResourceLocation id,
             @Nullable Recipe<?> recipe, @Nullable RegistryAccess registries) {
         if (selectors.isEmpty()) return false;
+        ResourceLocation type = recipe == null ? null : BuiltInRegistries.RECIPE_TYPE.getKey(recipe.getType());
         List<ItemStack> stacks = null;
         for (RecipeSelector selector : selectors) {
-            if (selector.tag().isPresent()) {
+            if (selector.tag().isPresent() || selector.output().isPresent()) {
                 if (stacks == null) stacks = recipe != null && registries != null ? outputs(recipe, registries) : List.of();
-                if (selector.matches(id, stacks)) return true;
-            } else if (selector.matches(id, List.of())) {
+                if (selector.matches(id, type, stacks)) return true;
+            } else if (selector.matches(id, type, List.of())) {
                 return true;
             }
         }
@@ -134,7 +145,7 @@ public final class RecipeRestrictionIndex {
             allRecipes = server.getRecipeManager().getRecipes();
             if (compiledRecipes == allRecipes) return;
             Map<ResourceLocation, List<ItemStack>> cachedOutputs = Map.of();
-            if (usesTags) {
+            if (needsOutputs) {
                 RegistryAccess registries = displayContext(server);
                 Map<ResourceLocation, List<ItemStack>> outputMap = new HashMap<>(allRecipes.size());
                 for (Recipe<?> recipe : allRecipes) {
@@ -159,6 +170,15 @@ public final class RecipeRestrictionIndex {
                             List<ItemStack> stacks = cachedOutputs.getOrDefault(id, List.of());
                             if (matchesAnyTag(stacks, def.tagIncludes)) ids.add(id);
                         }
+                    }
+                }
+                if (!def.filteredIncludes.isEmpty() || !def.filteredExceptions.isEmpty()) {
+                    for (Recipe<?> recipe : allRecipes) {
+                        ResourceLocation id = recipe.getId();
+                        ResourceLocation type = BuiltInRegistries.RECIPE_TYPE.getKey(recipe.getType());
+                        List<ItemStack> outputs = cachedOutputs.getOrDefault(id, List.of());
+                        if (def.filteredIncludes.stream().anyMatch(s -> s.matches(id, type, outputs))) ids.add(id);
+                        if (def.filteredExceptions.stream().anyMatch(s -> s.matches(id, type, outputs))) ids.remove(id);
                     }
                 }
                 ids.removeAll(def.exactExceptions);
@@ -211,7 +231,6 @@ public final class RecipeRestrictionIndex {
         return false;
     }
 
-    /** Immutable derived IDs may be reused; every effective stage is evaluated on every call. */
     public Set<ResourceLocation> policy(ServerPlayer player) {
         if (definitions.isEmpty()) return Set.of();
         ensureCompiled(player.server);
@@ -221,7 +240,6 @@ public final class RecipeRestrictionIndex {
         return policy.blocked;
     }
 
-    /** Preserve the legacy mutable snapshot API without first allocating an immutable copy. */
     public Set<ResourceLocation> snapshot(ServerPlayer player) {
         if (definitions.isEmpty()) return new HashSet<>();
         ensureCompiled(player.server);
@@ -237,13 +255,15 @@ public final class RecipeRestrictionIndex {
         }
         var policy = policies.computeIfAbsent(player, ignored -> new Policy());
         if (policy.lockedRules.equals(locked)) return policy;
-        BitSet changed = (BitSet) policy.lockedRules.clone(); changed.xor(locked);
+        BitSet changed = (BitSet) policy.lockedRules.clone();
+        changed.xor(locked);
         boolean membershipChanged = false;
         for (int i = changed.nextSetBit(0); i >= 0; i = changed.nextSetBit(i + 1)) {
             int delta = locked.get(i) ? 1 : -1;
             for (var id : rules.get(i).recipes) {
                 int before = policy.counts.getInt(id), after = before + delta;
-                if (after == 0) policy.counts.removeInt(id); else policy.counts.put(id, after);
+                if (after == 0) policy.counts.removeInt(id);
+                else policy.counts.put(id, after);
                 membershipChanged |= before == 0 || after == 0;
             }
         }

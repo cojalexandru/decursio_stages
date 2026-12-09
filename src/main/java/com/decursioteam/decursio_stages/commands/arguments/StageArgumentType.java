@@ -33,7 +33,6 @@ public class StageArgumentType  implements ArgumentType<String> {
         return "stage";
     }
 
-
     public <S> CompletableFuture<Suggestions> listSuggestions(CommandContext<S> ctx, SuggestionsBuilder builder) {
         return SharedSuggestionProvider.suggest(KNOWN_STAGES, builder);
     }
